@@ -1,4 +1,5 @@
 #include "../DSP/CustomBlock.h"
+#include "../DSP/AirwindowsBlock.h"
 #include "Chain.h"
 #include "../DSP/MatchEqBlock.h"
 #include "../DSP/IrBank.h"
@@ -54,6 +55,7 @@ std::unique_ptr<Block> createBlock (BlockType t, BlockFactoryContext& ctx)
         case BlockType::MatchEQ:    return std::make_unique<MatchEQBlock>();
         case BlockType::StudioFinish: return std::make_unique<StudioFinishBlock>();
         case BlockType::Custom:     return std::make_unique<CustomBlock>();
+        case BlockType::Airwindows: return std::make_unique<AirwindowsBlock>();
         default: break;
     }
     return nullptr;

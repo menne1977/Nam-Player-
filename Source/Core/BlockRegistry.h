@@ -23,6 +23,7 @@ enum class BlockType : int
     ModernPre, // Modern-High-Gain-Vorstufe (Lila/Rot, Op-Amp-Nachbildung eines Roehren-Generators)
     Custom,   // eigener Effekt (.dtmeff)
     TitanZerre, // DTM Titan Zerre: eigener Verzerrer, Dreiband mit anschlagsabhaengiger Haerte, trocken
+    Airwindows, // Airwindows-Effekt (MIT), Auswahl ueber die Varianten
     Count
 };
 

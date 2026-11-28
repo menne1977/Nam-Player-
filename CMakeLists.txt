@@ -51,6 +51,7 @@ endif()
 
 # ---------------------------------------------------------------- NAM core
 set(NAM_DIR ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/NAM)
+file(GLOB AIRWINDOWS_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/Source/Airwindows/gen/*.cpp)
 file(GLOB NAM_SOURCES ${NAM_DIR}/NAM/*.cpp ${NAM_DIR}/NAM/wavenet/*.cpp)
 # OBJECT-Bibliothek: statische Registrierungen der NAM-Architekturen duerfen nicht wegoptimiert werden
 add_library(nam_core OBJECT ${NAM_SOURCES})
@@ -94,6 +95,8 @@ set(DTM_SOURCES
     Source/Core/MidiMapper.cpp
     Source/Core/EffectScript.cpp
     Source/DSP/CustomBlock.cpp
+    Source/DSP/AirwindowsBlock.cpp
+    ${AIRWINDOWS_SOURCES}
     Source/DSP/MatchEqBlock.cpp
     Source/DSP/IrBank.cpp
     Source/Core/SplitRack.cpp

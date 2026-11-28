@@ -165,7 +165,7 @@ juce::String blockSubtitle (TitanProcessor& p, int slot)
     switch (t)
     {
         case BlockType::IrLoader: if (auto* b = p.getSlotBlock (slot)) return b->getStatusText(); return "leer";
-        case BlockType::NamPedal: case BlockType::NamAmp: case BlockType::NamCab: case BlockType::Plugin: case BlockType::Custom:
+        case BlockType::NamPedal: case BlockType::NamAmp: case BlockType::NamCab: case BlockType::Plugin: case BlockType::Custom: case BlockType::Airwindows:
             if (auto* b = p.getSlotBlock (slot))
                 return b->isResourceLoaded() ? b->getStatusText().upToFirstOccurrenceOf ("  |", false, false) : juce::String ("leer");
             return {};
@@ -396,13 +396,35 @@ juce::PopupMenu ChainView::buildVariantMenu (int idOffset)
     {
         juce::PopupMenu sub;
         for (size_t i = 0; i < vars.size(); ++i)
-            if (BlockRegistry::get().info (vars[i].type).category == cat)
+            if (vars[i].type != BlockType::Airwindows && BlockRegistry::get().info (vars[i].type).category == cat)
                 sub.addItem (idOffset + (int) i, vars[i].menuName);
         if (sub.getNumItems() > 0)
         {
             juce::PopupMenu::Item item (BlockRegistry::categoryName (cat));
             item.subMenu = std::make_unique<juce::PopupMenu> (sub);
             item.colour = BlockRegistry::categoryColour (cat);
+            root.addItem (std::move (item));
+        }
+    }
+    // Airwindows: eigene Untermenues je Gruppe ("Gruppe/Name")
+    {
+        juce::StringArray groups;
+        for (const auto& v : vars)
+            if (v.type == BlockType::Airwindows) groups.addIfNotAlreadyThere (v.menuName.upToFirstOccurrenceOf ("/", false, false));
+        if (! groups.isEmpty())
+        {
+            juce::PopupMenu aw;
+            for (const auto& g : groups)
+            {
+                juce::PopupMenu gm;
+                for (size_t i = 0; i < vars.size(); ++i)
+                    if (vars[i].type == BlockType::Airwindows && vars[i].menuName.startsWith (g + "/"))
+                        gm.addItem (idOffset + (int) i, vars[i].menuName.fromFirstOccurrenceOf ("/", false, false));
+                aw.addSubMenu (g, gm);
+            }
+            juce::PopupMenu::Item item ("Airwindows (" + juce::String ((int) std::count_if (vars.begin(), vars.end(), [] (const BlockVariant& v) { return v.type == BlockType::Airwindows; })) + ")");
+            item.subMenu = std::make_unique<juce::PopupMenu> (aw);
+            item.colour = BlockRegistry::categoryColour (Category::Filter);
             root.addItem (std::move (item));
         }
     }

@@ -1,4 +1,5 @@
 #include "BlockRegistry.h"
+#include "../DSP/AirwindowsBlock.h"
 
 namespace dtm
 {
@@ -467,6 +468,15 @@ BlockRegistry::BlockRegistry()
              cp, false, true);
     }
 
+    {
+        std::vector<ParamSpec> ap;
+        for (int i = 0; i < kParamsPerSlot; ++i)
+            ap.push_back (F (("p" + juce::String (i)).toRawUTF8(), ("Regler " + juce::String (i + 1)).toRawUTF8(), 0.0f, 1.0f, 0.5f, "", 0, 2));
+        def (BlockType::Airwindows, "airwindows", "Airwindows-Effekt", "AIRWIN", Category::Filter,
+             "Effekt aus der Airwindows-Sammlung (MIT-Lizenz, Chris Johnson). Regler-Namen und Wirkung hängen vom gewählten Effekt ab.",
+             ap, true, false);
+    }
+
     // ------------------------------------------------------------------ Erweiterung v1.2
     static const char* intervals[] = { "Oktave tief", "Sexte tief", "Quinte tief", "Quarte tief", "Terz tief", "Terz hoch", "Quarte hoch", "Quinte hoch", "Sexte hoch", "Oktave hoch" };
     auto IV = [&] (const char* key, const char* name, int def)
@@ -687,6 +697,11 @@ BlockRegistry::BlockRegistry()
     V ("Hall: Spring", BlockType::Reverb, { { "rtype", 3 }, { "decay", 2.0f }, { "mix", 25 }, { "damp", 4500 } });
     V ("Hall: Shimmer", BlockType::Reverb, { { "rtype", 4 }, { "decay", 6.0f }, { "size", 8 }, { "mix", 35 }, { "damp", 9000 }, { "shimmer", 55 } });
 
+    {
+        const auto& aw = airwindowsEntries();
+        for (size_t i = 0; i < aw.size(); ++i)
+            V ((juce::String (aw[i].group) + "/" + airwindowsPrettyName (aw[i].id)).toRawUTF8(), BlockType::Airwindows, { { "fx", (float) i } });
+    }
     V ("Externes Plugin (VST3/AU)", BlockType::Plugin);
     V ("Eigener Effekt (.dtmeff)", BlockType::Custom);
 }

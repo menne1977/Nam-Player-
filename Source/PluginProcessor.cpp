@@ -1,4 +1,5 @@
 #include "DSP/CustomBlock.h"
+#include "DSP/AirwindowsBlock.h"
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "DSP/IrBank.h"
@@ -406,9 +407,17 @@ void TitanProcessor::setSlotType (int slot, BlockType t, const std::map<juce::St
     if (slot < 0 || slot >= kNumSlots) return;
     markSlotReady (slot, false);
     auto b = t == BlockType::None ? nullptr : createBlock (t, factoryCtx);
+    std::map<juce::String, float> vals = values;
+    if (t == BlockType::Airwindows && b && values.count ("fx"))
+    {
+        auto* ab = static_cast<AirwindowsBlock*> (b.get());
+        if (chain.isPrepared()) ab->prepareIfNeeded (chain.getSampleRate(), chain.getMaxBlock());
+        if (ab->setEffect ((int) values.at ("fx")))
+            for (int i = 0; i < ab->numParams(); ++i) vals["p" + juce::String (i)] = ab->paramDefault (i);
+    }
     slotTypes[(size_t) slot] = t;
     slotTypeAtomic[(size_t) slot].store ((int) t);
-    applySlotValues (slot, t, values, on);
+    applySlotValues (slot, t, vals, on);
     chain.setBlock (slot, std::move (b));
     markSlotReady (slot, true);
     presetDirty = true;

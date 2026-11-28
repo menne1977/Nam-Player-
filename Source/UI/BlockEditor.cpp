@@ -7,6 +7,7 @@
 #include "../DSP/NamBlock.h"
 #include "../DSP/PluginHostBlock.h"
 #include "../DSP/CustomBlock.h"
+#include "../DSP/AirwindowsBlock.h"
 #include "../DSP/PedalBlocks.h"
 #include "../DSP/StudioBlocks.h"
 #include "../DSP/SpecialBlocks.h"
@@ -577,6 +578,16 @@ void BlockEditor::rebuild (bool force)
             {
                 visible[i] = i < np;
                 if (i < np) specs[i] = cb->getDef().params[i].spec;
+            }
+        }
+        if (t == BlockType::Airwindows)
+        {
+            const auto* ab = dynamic_cast<AirwindowsBlock*> (b);
+            const int np = ab != nullptr ? ab->numParams() : 0;
+            for (size_t i = 0; i < specs.size(); ++i)
+            {
+                visible[i] = (int) i < np;
+                if ((int) i < np) specs[i].name = ab->paramName ((int) i);
             }
         }
         // Reihenfolge: Auswahlfelder, Drehregler, Schalter
