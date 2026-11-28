@@ -72,6 +72,7 @@ public:
 private:
     void timerCallback() override;
     void loadFile();
+    int irBox = 0;           // IR-Loader-Block: Box, auf die Laden/Vor/Zurueck wirken
     void stepIR (int dir);   // Cab: naechste/vorherige IR aus dem Ordner "IRs"
     void showTypeMenu();
 

@@ -1,4 +1,5 @@
 #include "SplitPanel.h"
+#include "FileStep.h"
 
 namespace dtm
 {
@@ -84,13 +85,17 @@ void SplitPanel::buildLane (int l)
 
     u.namLoad.setButtonText (juce::String::fromUTF8 ("NAM laden …"));
     u.namLoad.onClick = [this, l] { loadNam (l); };
+    u.namPrev.setTooltip (juce::String::fromUTF8 ("Vorheriges NAM-Modell aus demselben Ordner"));
+    u.namNext.setTooltip (juce::String::fromUTF8 ("Nächstes NAM-Modell aus demselben Ordner"));
+    u.namPrev.onClick = [this, l] { stepNam (l, -1); };
+    u.namNext.onClick = [this, l] { stepNam (l, 1); };
     u.namClear.setTooltip ("NAM-Modell entfernen");
     u.namClear.onClick = [this, l] { proc.clearSplitNam (l); refresh(); };
     u.namStatus.setJustificationType (juce::Justification::centredLeft);
     u.namStatus.setFont (Fonts::body (13.0f));
     u.namStatus.setColour (juce::Label::textColourId, Theme::textDim);
     u.irStatus.setFont (Fonts::body (12.0f));
-    for (auto* c : std::initializer_list<juce::Component*> { &u.namLoad, &u.namClear, &u.namStatus }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &u.namLoad, &u.namClear, &u.namPrev, &u.namNext, &u.namStatus }) addAndMakeVisible (c);
 
     for (const char* k : { "nam_input", "nam_output", "nam_bass", "nam_mid", "nam_treble" }) addKnob (u.namKnobs, id (k), col);
 
@@ -127,6 +132,10 @@ void SplitPanel::buildLane (int l)
         auto& b = u.boxes[(size_t) j];
         b.load.setButtonText (juce::String::fromUTF8 ("Box ") + juce::String (j + 1) + juce::String::fromUTF8 (" laden …"));
         b.load.onClick = [this, l, j] { loadIr (l, j); };
+        b.prev.setTooltip (juce::String::fromUTF8 ("Vorherige IR aus demselben Ordner"));
+        b.next.setTooltip (juce::String::fromUTF8 ("Nächste IR aus demselben Ordner"));
+        b.prev.onClick = [this, l, j] { stepIr (l, j, -1); };
+        b.next.onClick = [this, l, j] { stepIr (l, j, 1); };
         b.clear.setTooltip ("Box entfernen");
         b.clear.onClick = [this, l, j] { proc.clearSplitIr (l, j); refresh(); };
         b.name.setFont (Fonts::body (12.5f));
@@ -146,7 +155,7 @@ void SplitPanel::buildLane (int l)
         b.pan.setTooltip ("Panorama dieser Box");
         b.level.setDoubleClickReturnValue (true, findSpec (id ("ir_lvl" + juce::String (j + 1)))->toNorm (0.0f));
         b.pan.setDoubleClickReturnValue (true, 0.5);
-        for (auto* c : std::initializer_list<juce::Component*> { &b.load, &b.clear, &b.name, &b.level, &b.pan }) addAndMakeVisible (c);
+        for (auto* c : std::initializer_list<juce::Component*> { &b.load, &b.clear, &b.prev, &b.next, &b.name, &b.level, &b.pan }) addAndMakeVisible (c);
     }
 }
 
@@ -204,6 +213,30 @@ void SplitPanel::loadNam (int lane)
         else
             refresh();
     });
+}
+
+void SplitPanel::stepNam (int lane, int dir)
+{
+    juce::File cur;
+    if (auto* nb = proc.getSplit().getNam (lane)) cur = nb->getModelFile();
+    const auto f = stepFile (cur, proc.getPresets().getUserNamFolder(), "*.nam", dir);
+    if (f == juce::File()) { lanes[(size_t) lane].namStatus.setText (juce::String::fromUTF8 ("Keine NAM-Dateien im Ordner"), juce::dontSendNotification); return; }
+    juce::String err;
+    if (! proc.loadSplitNam (lane, f, err)) lanes[(size_t) lane].namStatus.setText ("Fehler: " + err, juce::dontSendNotification);
+    else refresh();
+}
+
+void SplitPanel::stepIr (int lane, int slot, int dir)
+{
+    const auto cur = proc.getSplit().getIr (lane).getFile (slot);
+    const auto f = stepFile (cur, proc.getPresets().getUserIRFolder(), "*.wav;*.aif;*.aiff", dir);
+    if (f == juce::File()) { lanes[(size_t) lane].irStatus.setText (juce::String::fromUTF8 ("Keine IR-Dateien im Ordner"), juce::dontSendNotification); return; }
+    juce::String err;
+    if (! proc.loadSplitIr (lane, slot, f, err)) { lanes[(size_t) lane].irStatus.setText ("Fehler: " + err, juce::dontSendNotification); return; }
+    const auto id = splitLaneId (lane, "ir_lvl" + juce::String (slot + 1));
+    if (auto* p = proc.splitParam (id))
+        if (real (id) <= -59.5f) p->setValueNotifyingHost (findSpec (id)->toNorm (0.0f));
+    refresh();
 }
 
 void SplitPanel::loadIr (int lane, int slot)
@@ -265,9 +298,12 @@ void SplitPanel::resized()
         {
             auto c = u.cardNam.reduced (8, 5);
             auto row = c.removeFromTop (26);
-            u.namLoad.setBounds (row.removeFromLeft (124));
-            row.removeFromLeft (4);
-            u.namClear.setBounds (row.removeFromLeft (28));
+            u.namLoad.setBounds (row.removeFromLeft (112));
+            row.removeFromLeft (3);
+            u.namPrev.setBounds (row.removeFromLeft (26));
+            u.namNext.setBounds (row.removeFromLeft (26));
+            row.removeFromLeft (3);
+            u.namClear.setBounds (row.removeFromLeft (26));
             row.removeFromLeft (8);
             u.namStatus.setBounds (row);
             c.removeFromTop (4);
@@ -305,7 +341,9 @@ void SplitPanel::resized()
             for (auto& b : u.boxes)
             {
                 auto br = c.removeFromTop (28);
-                b.load.setBounds (br.removeFromLeft (112).reduced (0, 2));
+                b.load.setBounds (br.removeFromLeft (100).reduced (0, 2));
+                b.prev.setBounds (br.removeFromLeft (24).reduced (0, 2));
+                b.next.setBounds (br.removeFromLeft (24).reduced (0, 2));
                 br.removeFromLeft (4);
                 b.clear.setBounds (br.removeFromRight (26).reduced (0, 2));
                 b.pan.setBounds (br.removeFromRight (112));

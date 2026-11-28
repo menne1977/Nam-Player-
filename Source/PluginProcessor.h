@@ -53,6 +53,8 @@ public:
     void moveSlot (int from, int to);
     void swapSlots (int a, int b);
     bool loadSlotFile (int slot, const juce::File& f, juce::String& error);
+    bool loadSlotIr (int slot, int box, const juce::File& f, juce::String& error);   // IR-Loader-Block
+    void clearSlotIr (int slot, int box);
     void setSlotOn (int slot, bool on);
     juce::ValueTree getSlotTree (int slot) const;
     void setSlotFromTree (int slot, const juce::ValueTree& t);

@@ -1,5 +1,6 @@
 #include "BlockEditor.h"
 #include "ChainView.h"
+#include "FileStep.h"
 #include "../DSP/MatchEqBlock.h"
 #include "../DSP/IrBank.h"
 #include "../DSP/DriveBlocks.h"
@@ -401,6 +402,29 @@ void BlockEditor::showTypeMenu()
 // Naechstes/vorheriges NAM-Modell aus dem Ordner des geladenen Modells (alphabetisch)
 void BlockEditor::stepIR (int dir)
 {
+    const auto t0 = proc.getSlotType (slot);
+    if (t0 == BlockType::Airwindows)
+    {
+        const int n = (int) airwindowsEntries().size();
+        auto* ab = dynamic_cast<AirwindowsBlock*> (proc.getSlotBlock (slot));
+        if (ab == nullptr || n == 0) return;
+        const int next = (ab->getEffectIndex() + dir + n) % n;
+        proc.setSlotType (slot, BlockType::Airwindows, { { "fx", (float) next } }, proc.isSlotOn (slot));
+        rebuild (true);
+        if (onChanged) onChanged();
+        return;
+    }
+    if (t0 == BlockType::IrLoader)
+    {
+        auto* ib = dynamic_cast<IrLoaderBlock*> (proc.getSlotBlock (slot));
+        if (ib == nullptr) return;
+        const auto f = stepFile (ib->getBank().getFile (irBox), proc.getPresets().getUserIRFolder(), "*.wav;*.aif;*.aiff", dir);
+        if (f == juce::File()) { status.setText (juce::String::fromUTF8 ("Keine IR-Dateien in diesem Ordner"), juce::dontSendNotification); return; }
+        juce::String err;
+        if (! proc.loadSlotIr (slot, irBox, f, err)) { status.setText ("Fehler: " + err, juce::dontSendNotification); return; }
+        status.setText ("Box " + juce::String (irBox + 1) + ": " + f.getFileName(), juce::dontSendNotification);
+        return;
+    }
     auto* nam = dynamic_cast<NamBlock*> (proc.getSlotBlock (slot));
     if (nam == nullptr) return;
     juce::File folder;
@@ -437,6 +461,36 @@ void BlockEditor::stepIR (int dir)
 void BlockEditor::loadFile()
 {
     const auto t = proc.getSlotType (slot);
+    if (t == BlockType::IrLoader)
+    {
+        juce::PopupMenu m;
+        auto* ib = dynamic_cast<IrLoaderBlock*> (proc.getSlotBlock (slot));
+        for (int i = 0; i < IrBank::kSlots; ++i)
+        {
+            const auto nm = ib != nullptr && ib->getBank().isLoaded (i) ? ib->getBank().getName (i) : juce::String::fromUTF8 ("leer");
+            m.addItem (10 + i, "Box " + juce::String (i + 1) + juce::String::fromUTF8 (" laden …   (") + nm + ")", true, i == irBox);
+        }
+        m.addSeparator();
+        for (int i = 0; i < IrBank::kSlots; ++i) m.addItem (20 + i, "Box " + juce::String (i + 1) + " entfernen");
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&loadButton).withMinimumWidth (260), [this] (int r)
+        {
+            if (r >= 20 && r < 24) { proc.clearSlotIr (slot, r - 20); rebuild (true); return; }
+            if (r < 10 || r >= 14) return;
+            irBox = r - 10;
+            chooser = std::make_unique<juce::FileChooser> ("Impulsantwort laden", proc.getPresets().getUserIRFolder(), "*.wav;*.aif;*.aiff");
+            chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& fc)
+            {
+                const auto f = fc.getResult();
+                if (f == juce::File()) return;
+                juce::String err;
+                if (! proc.loadSlotIr (slot, irBox, f, err)) status.setText ("Fehler: " + err, juce::dontSendNotification);
+                else status.setText ("Box " + juce::String (irBox + 1) + ": " + f.getFileName(), juce::dontSendNotification);
+                rebuild (true);
+                if (onChanged) onChanged();
+            });
+        });
+        return;
+    }
     if (t == BlockType::Custom)
     {
         // Schnellauswahl aus dem Ordner "Effekte" + Datei waehlen + Ordner oeffnen
@@ -545,13 +599,15 @@ void BlockEditor::rebuild (bool force)
     const auto& info = BlockRegistry::get().info (t);
     loadButton.setVisible (! empty && info.hasFile);
     const bool isNam = t == BlockType::NamPedal || t == BlockType::NamAmp || t == BlockType::NamCab;
-    irPrev.setVisible (isNam);
-    irNext.setVisible (isNam);
-    irPrev.setTooltip (juce::String::fromUTF8 ("Vorheriges NAM-Modell aus demselben Ordner"));
-    irNext.setTooltip (juce::String::fromUTF8 ("Nächstes NAM-Modell aus demselben Ordner"));
+    const bool isAw = t == BlockType::Airwindows, isIr = t == BlockType::IrLoader;
+    irPrev.setVisible (isNam || isAw || isIr);
+    irNext.setVisible (isNam || isAw || isIr);
+    irPrev.setTooltip (isAw ? juce::String::fromUTF8 ("Vorheriger Effekt") : isIr ? juce::String::fromUTF8 ("Vorherige IR aus demselben Ordner (für die zuletzt gewählte Box)") : juce::String::fromUTF8 ("Vorheriges NAM-Modell aus demselben Ordner"));
+    irNext.setTooltip (isAw ? juce::String::fromUTF8 ("Nächster Effekt") : isIr ? juce::String::fromUTF8 ("Nächste IR aus demselben Ordner (für die zuletzt gewählte Box)") : juce::String::fromUTF8 ("Nächstes NAM-Modell aus demselben Ordner"));
     windowButton.setVisible (t == BlockType::Plugin);
     loadButton.setButtonText (t == BlockType::Plugin ? juce::String::fromUTF8 ("Plugin laden …")
-                              : t == BlockType::Custom ? juce::String::fromUTF8 ("Effekt laden …") : juce::String::fromUTF8 ("Modell laden …"));
+                              : t == BlockType::Custom ? juce::String::fromUTF8 ("Effekt laden …")
+                              : t == BlockType::IrLoader ? juce::String::fromUTF8 ("Boxen laden …") : juce::String::fromUTF8 ("Modell laden …"));
 
     if (! empty)
     {

@@ -28,14 +28,14 @@ private:
     };
     struct BoxUi
     {
-        juce::TextButton load, clear { "X" };
+        juce::TextButton load, clear { "X" }, prev { "<" }, next { ">" };
         juce::Label name;
         juce::Slider level, pan;
         std::unique_ptr<juce::SliderParameterAttachment> levelAttach, panAttach;
     };
     struct LaneUi
     {
-        juce::TextButton namLoad, namClear { "X" };
+        juce::TextButton namLoad, namClear { "X" }, namPrev { "<" }, namNext { ">" };
         juce::Label namStatus, irStatus;
         juce::OwnedArray<ParamControl> namKnobs, wireKnobs, irKnobs;
         std::unique_ptr<ToggleCtl> on, oon, ophase, iron, norm, mlevel;
@@ -51,6 +51,8 @@ private:
     ParamControl* addKnob (juce::OwnedArray<ParamControl>& list, const juce::String& id, juce::Colour accent);
     void loadNam (int lane);
     void loadIr (int lane, int slot);
+    void stepNam (int lane, int dir);
+    void stepIr (int lane, int slot, int dir);
     float real (const juce::String& id) const;
     static juce::Colour laneColour (int lane);
     void drawSchematic (juce::Graphics&, juce::Rectangle<float> r);

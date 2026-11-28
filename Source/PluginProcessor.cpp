@@ -511,6 +511,21 @@ bool TitanProcessor::loadSlotFile (int slot, const juce::File& f, juce::String& 
     return false;
 }
 
+bool TitanProcessor::loadSlotIr (int slot, int box, const juce::File& f, juce::String& error)
+{
+    auto* ib = dynamic_cast<IrLoaderBlock*> (chain.getBlock (slot));
+    if (ib == nullptr) { error = "Kein IR-Loader in diesem Block"; return false; }
+    if (! ib->getBank().loadIR (box, f, error)) return false;
+    presetDirty = true;
+    sendChangeMessage();
+    return true;
+}
+
+void TitanProcessor::clearSlotIr (int slot, int box)
+{
+    if (auto* ib = dynamic_cast<IrLoaderBlock*> (chain.getBlock (slot))) { ib->getBank().clearIR (box); presetDirty = true; sendChangeMessage(); }
+}
+
 void TitanProcessor::setSlotOn (int slot, bool on)
 {
     slotOnObjs[(size_t) slot]->setValueNotifyingHost (on ? 1.0f : 0.0f);
