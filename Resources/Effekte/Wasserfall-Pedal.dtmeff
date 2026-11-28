@@ -1,0 +1,48 @@
+{
+  "dtmeff": 1,
+  "author": "DTM",
+  "name": "Wasserfall-Pedal",
+  "category": "Pitch",
+  "description": "Der Ton fällt mit dem Expression-Pedal in Halbtönen nach unten und wird dabei dunkler, bis zu einer Oktave",
+  "params": [
+    {
+      "id": "mix",
+      "name": "Anteil",
+      "min": 0,
+      "max": 10,
+      "default": 8
+    },
+    {
+      "id": "tiefe",
+      "name": "Tiefe (Halbtöne)",
+      "min": 0,
+      "max": 24,
+      "default": 12
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "pitch",
+      "semitones": "-tiefe * exp1",
+      "mix": "mix/10"
+    },
+    {
+      "type": "filter",
+      "mode": "lowpass",
+      "freq": "logmap(exp1, 0, 1, 6000, 1200)",
+      "q": 0.7
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

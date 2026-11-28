@@ -1,0 +1,40 @@
+{
+  "dtmeff": 1,
+  "name": "Oktav-Glanz (hoch)",
+  "author": "DTM",
+  "category": "Pitch",
+  "description": "Eine Oktave höher dazu, glänzend und luftig",
+  "params": [
+    {
+      "id": "mix",
+      "name": "Oktave-Anteil",
+      "min": 0,
+      "max": 10,
+      "default": 3
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "pitch",
+      "semitones": 12,
+      "mix": "mix/10"
+    },
+    {
+      "type": "filter",
+      "mode": "highpass",
+      "freq": 300
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

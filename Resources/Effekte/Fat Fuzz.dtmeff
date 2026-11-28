@@ -1,0 +1,19 @@
+{
+  "dtmeff": 1,
+  "name": "Fat Fuzz",
+  "author": "DTM",
+  "category": "Drive",
+  "description": "Dicker, asymmetrischer Fuzz mit Tonblende",
+  "params": [
+    { "id": "fuzz", "name": "Fuzz", "min": 0, "max": 10, "default": 7 },
+    { "id": "tone", "name": "Tone", "min": 0, "max": 10, "default": 5 },
+    { "id": "volume", "name": "Volume", "min": -24, "max": 12, "default": 0, "unit": "dB" }
+  ],
+  "chain": [
+    { "type": "filter", "mode": "highpass", "freq": 70, "q": 0.7 },
+    { "type": "shaper", "curve": "fuzz", "drive": "10 + fuzz * 4", "bias": 0.15, "output": -8 },
+    { "type": "filter", "mode": "lowpass", "freq": "logmap(tone, 0, 10, 900, 7000)", "q": 0.8 },
+    { "type": "filter", "mode": "peak", "freq": 900, "q": 0.8, "db": "-2 - tone * 0.4" },
+    { "type": "gain", "db": "volume" }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "dtmeff": 1,
+  "name": "Tape Echo",
+  "author": "DTM",
+  "category": "Delay",
+  "description": "Warmes Bandecho mit leichtem Leiern",
+  "params": [
+    { "id": "time", "name": "Zeit", "min": 60, "max": 1200, "default": 380, "unit": "ms", "log": true },
+    { "id": "repeats", "name": "Wiederholungen", "min": 0, "max": 0.95, "default": 0.45, "decimals": 2 },
+    { "id": "echo", "name": "Echo-Pegel", "min": 0, "max": 1, "default": 0.35, "decimals": 2 },
+    { "id": "age", "name": "Band-Alter", "min": 0, "max": 10, "default": 4 }
+  ],
+  "chain": [
+    { "type": "delay", "time": "time", "feedback": "repeats", "mix": "echo", "tone": "logmap(age, 0, 10, 7000, 1800)" },
+    { "type": "modulation", "kind": "vibrato", "rate": 0.6, "depth": "age * 0.012", "mix": 1 }
+  ]
+}

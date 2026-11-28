@@ -1,0 +1,48 @@
+{
+  "dtmeff": 1,
+  "author": "DTM",
+  "name": "Frost",
+  "category": "Lo-Fi",
+  "description": "Klang ruckelt wie ein eingefrorenes Bild: grobe Zeitschritte, dazu kühle Höhen",
+  "params": [
+    {
+      "id": "stufe",
+      "name": "Stufe",
+      "min": 1,
+      "max": 8,
+      "default": 3
+    },
+    {
+      "id": "bits",
+      "name": "Auflösung",
+      "min": 4,
+      "max": 16,
+      "default": 8
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "crush",
+      "bits": "bits",
+      "downsample": "stufe"
+    },
+    {
+      "type": "filter",
+      "mode": "highshelf",
+      "freq": 3000,
+      "db": -6
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

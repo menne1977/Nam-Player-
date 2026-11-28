@@ -1,0 +1,50 @@
+{
+  "dtmeff": 1,
+  "name": "Sub-Oktave Mix",
+  "author": "DTM",
+  "category": "Pitch",
+  "description": "Gitarre bleibt normal, eine Oktave tiefer kommt dazu: Bass-Charakter mit Mix-Regler",
+  "params": [
+    {
+      "id": "mix",
+      "name": "Bass-Anteil",
+      "min": 0,
+      "max": 10,
+      "default": 4
+    },
+    {
+      "id": "tone",
+      "name": "Ton",
+      "min": 100,
+      "max": 2000,
+      "default": 600,
+      "unit": "Hz",
+      "log": true
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "pitch",
+      "semitones": -12,
+      "mix": "mix/10"
+    },
+    {
+      "type": "filter",
+      "mode": "lowpass",
+      "freq": "tone",
+      "q": 0.7
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

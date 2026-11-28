@@ -1,0 +1,19 @@
+{
+  "dtmeff": 1,
+  "name": "Oktav-Fuzz",
+  "author": "DTM",
+  "category": "Drive",
+  "description": "Gleichgerichteter Fuzz mit Oktave nach oben",
+  "params": [
+    { "id": "octave", "name": "Oktave", "min": 0, "max": 10, "default": 6 },
+    { "id": "fuzz", "name": "Fuzz", "min": 0, "max": 10, "default": 6 },
+    { "id": "volume", "name": "Volume", "min": -24, "max": 12, "default": 0, "unit": "dB" }
+  ],
+  "chain": [
+    { "type": "filter", "mode": "highpass", "freq": 120 },
+    { "type": "shaper", "curve": "rectify", "drive": "octave * 2", "output": 0 },
+    { "type": "shaper", "curve": "fuzz", "drive": "8 + fuzz * 3", "output": -9 },
+    { "type": "filter", "mode": "lowpass", "freq": 4500, "q": 0.7 },
+    { "type": "gain", "db": "volume" }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "dtmeff": 1,
+  "author": "DTM",
+  "name": "Schwerer Sub",
+  "category": "Pitch",
+  "description": "Tiefer Sub-Bass unter dem Ton, der langsam pulsiert, wie ein Glockenschlag, der nicht aufhört",
+  "params": [
+    {
+      "id": "sub",
+      "name": "Sub",
+      "min": 0,
+      "max": 10,
+      "default": 6
+    },
+    {
+      "id": "puls",
+      "name": "Puls",
+      "min": 0,
+      "max": 10,
+      "default": 3
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "pitch",
+      "semitones": -24,
+      "mix": "sub/12"
+    },
+    {
+      "type": "filter",
+      "mode": "lowpass",
+      "freq": 220,
+      "q": 0.9
+    },
+    {
+      "type": "modulation",
+      "kind": "tremolo",
+      "wave": "sine",
+      "rate": 0.5,
+      "depth": "puls/12",
+      "mix": 1
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

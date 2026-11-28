@@ -1,0 +1,71 @@
+{
+  "dtmeff": 1,
+  "name": "Vokal-Verzerrer",
+  "author": "DTM",
+  "category": "Drive",
+  "description": "Verzerrung mit einem Vokal-Filter, der das Signal nach Ah, Oh oder Ee färbt",
+  "params": [
+    {
+      "id": "vokal",
+      "name": "Vokal",
+      "choices": [
+        "Ah",
+        "Oh",
+        "Ee"
+      ],
+      "default": 0
+    },
+    {
+      "id": "drive",
+      "name": "Drive",
+      "min": 0,
+      "max": 10,
+      "default": 5
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": -3,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "filter",
+      "mode": "highpass",
+      "freq": 150
+    },
+    {
+      "type": "shaper",
+      "curve": "soft",
+      "drive": "8 + drive * 2",
+      "output": -8
+    },
+    {
+      "type": "filter",
+      "mode": "peak",
+      "freq": "max(0,1-abs(vokal-0))*700 + max(0,1-abs(vokal-1))*500 + max(0,1-abs(vokal-2))*2300",
+      "q": 3,
+      "db": 8
+    },
+    {
+      "type": "filter",
+      "mode": "peak",
+      "freq": "max(0,1-abs(vokal-0))*1200 + max(0,1-abs(vokal-1))*900 + max(0,1-abs(vokal-2))*3000",
+      "q": 4,
+      "db": 5
+    },
+    {
+      "type": "filter",
+      "mode": "lowpass",
+      "freq": 6000,
+      "q": 0.7
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

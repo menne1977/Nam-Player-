@@ -1,0 +1,16 @@
+{
+  "dtmeff": 1,
+  "name": "Pedal-Wah (Expression)",
+  "author": "DTM",
+  "category": "Filter",
+  "description": "Wah fuer das Expression-Pedal 1 (z. B. FCB1010)",
+  "params": [
+    { "id": "q", "name": "Resonanz", "min": 2, "max": 12, "default": 6 },
+    { "id": "low", "name": "Ferse", "min": 250, "max": 600, "default": 380, "unit": "Hz" },
+    { "id": "high", "name": "Spitze", "min": 1200, "max": 3500, "default": 2200, "unit": "Hz" }
+  ],
+  "chain": [
+    { "type": "filter", "mode": "bandpass", "freq": "logmap(exp1, 0, 1, low, high)", "q": "q" },
+    { "type": "gain", "db": 6 }
+  ]
+}

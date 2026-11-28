@@ -1,0 +1,20 @@
+{
+  "dtmeff": 1,
+  "name": "Green Overdrive",
+  "author": "DTM",
+  "category": "Drive",
+  "description": "Mittenbetonter Overdrive im Stil eines gruenen Klassikers",
+  "params": [
+    { "id": "drive", "name": "Drive", "min": 0, "max": 10, "default": 4 },
+    { "id": "tone", "name": "Tone", "min": 0, "max": 10, "default": 5 },
+    { "id": "level", "name": "Level", "min": -24, "max": 12, "default": 0, "unit": "dB" }
+  ],
+  "chain": [
+    { "type": "filter", "mode": "highpass", "freq": 720, "q": 0.5, "comment": "Bass vor dem Clipping weg: straff" },
+    { "type": "filter", "mode": "peak", "freq": 720, "q": 0.7, "db": 4 },
+    { "type": "shaper", "curve": "diode", "drive": "6 + drive * 3.6", "output": "-4 - drive * 0.6" },
+    { "type": "filter", "mode": "lowpass", "freq": "logmap(tone, 0, 10, 1200, 6500)", "q": 0.7 },
+    { "type": "filter", "mode": "lowshelf", "freq": 250, "q": 0.7, "db": 6 },
+    { "type": "gain", "db": "level + 4" }
+  ]
+}

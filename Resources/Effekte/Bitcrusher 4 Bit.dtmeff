@@ -1,0 +1,48 @@
+{
+  "dtmeff": 1,
+  "name": "Bitcrusher 4 Bit",
+  "author": "DTM",
+  "category": "Lo-Fi",
+  "description": "Grobe Stufen und Aliasing, digitaler Schmutz",
+  "params": [
+    {
+      "id": "bits",
+      "name": "Bits",
+      "min": 1,
+      "max": 12,
+      "default": 4
+    },
+    {
+      "id": "down",
+      "name": "Abtastrate-Stufe",
+      "min": 1,
+      "max": 8,
+      "default": 2
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "crush",
+      "bits": "bits",
+      "downsample": "down"
+    },
+    {
+      "type": "filter",
+      "mode": "lowpass",
+      "freq": 6000,
+      "q": 0.7
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

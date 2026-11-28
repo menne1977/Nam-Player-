@@ -1,0 +1,51 @@
+{
+  "dtmeff": 1,
+  "author": "DTM",
+  "name": "Gummi-Ton",
+  "category": "Pitch",
+  "description": "Die Tonhöhe federt wie ein Gummiband, leicht unter den Ton gezogen",
+  "params": [
+    {
+      "id": "zug",
+      "name": "Zug (Halbtöne)",
+      "min": 0,
+      "max": 3,
+      "default": 1
+    },
+    {
+      "id": "feder",
+      "name": "Feder",
+      "min": 1,
+      "max": 8,
+      "default": 4,
+      "unit": "Hz"
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "pitch",
+      "semitones": "-zug",
+      "mix": 0.5
+    },
+    {
+      "type": "modulation",
+      "kind": "vibrato",
+      "wave": "sine",
+      "rate": "feder",
+      "depth": "zug/40",
+      "mix": 1
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

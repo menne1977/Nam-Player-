@@ -1,0 +1,63 @@
+{
+  "dtmeff": 1,
+  "name": "Glas-Verzerrer",
+  "author": "DTM",
+  "category": "Drive",
+  "description": "Harte Begrenzung mit wenig Drive, die die Spitzen angreift und die Grundtöne sauber lässt, dazu Glanz in den Höhen",
+  "params": [
+    {
+      "id": "drive",
+      "name": "Drive",
+      "min": 0,
+      "max": 10,
+      "default": 4
+    },
+    {
+      "id": "glanz",
+      "name": "Glanz",
+      "min": 0,
+      "max": 10,
+      "default": 5,
+      "unit": "dB",
+      "decimals": 1
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "filter",
+      "mode": "highpass",
+      "freq": 110
+    },
+    {
+      "type": "shaper",
+      "curve": "hard",
+      "drive": "4 + drive * 2",
+      "bias": 0,
+      "output": -10
+    },
+    {
+      "type": "filter",
+      "mode": "highshelf",
+      "freq": 3000,
+      "db": "glanz * 0.6"
+    },
+    {
+      "type": "filter",
+      "mode": "lowpass",
+      "freq": 7000,
+      "q": 0.7
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

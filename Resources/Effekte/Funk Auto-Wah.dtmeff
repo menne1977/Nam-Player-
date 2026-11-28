@@ -1,0 +1,16 @@
+{
+  "dtmeff": 1,
+  "name": "Funk Auto-Wah",
+  "author": "DTM",
+  "category": "Filter",
+  "description": "Huellkurven-Filter: je haerter der Anschlag, desto heller",
+  "params": [
+    { "id": "sens", "name": "Empfindlichkeit", "min": 0, "max": 10, "default": 6 },
+    { "id": "peak", "name": "Resonanz", "min": 1, "max": 12, "default": 5 },
+    { "id": "range", "name": "Bereich", "choices": ["Tief", "Mitte", "Hoch"], "default": 1 }
+  ],
+  "chain": [
+    { "type": "autowah", "mode": "bandpass", "min": "250 + range * 100", "max": "1400 + range * 900", "q": "peak", "sensitivity": "sens / 10", "attack": 3, "release": 140 },
+    { "type": "gain", "db": 3 }
+  ]
+}

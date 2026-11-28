@@ -1,0 +1,41 @@
+{
+  "dtmeff": 1,
+  "name": "Sub-Oktave tief (zwei Oktaven)",
+  "author": "DTM",
+  "category": "Pitch",
+  "description": "Zwei Oktaven tiefer, dunkler Synth-Bass unter der Gitarre",
+  "params": [
+    {
+      "id": "mix",
+      "name": "Bass-Anteil",
+      "min": 0,
+      "max": 10,
+      "default": 3
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "pitch",
+      "semitones": -24,
+      "mix": "mix/10"
+    },
+    {
+      "type": "filter",
+      "mode": "lowpass",
+      "freq": 900,
+      "q": 0.7
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

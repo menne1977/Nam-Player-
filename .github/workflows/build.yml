@@ -1,0 +1,92 @@
+# Baut NAM Player als VST3 + Standalone fuer Windows (x64) und macOS (Universal: Apple Silicon + Intel).
+# Ergebnis: unter "Actions" -> letzter Lauf -> "Artifacts" als ZIP herunterladen.
+name: Build NAM Player
+
+# Nur Aenderungen auf main loesen einen Bau aus (spart Actions-Minuten: Zwischenstaende auf anderen Zweigen bauen nicht).
+# Von Hand geht es weiterhin fuer jeden Zweig: Actions -> Build NAM Player -> Run workflow.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    name: Windows (VST3 + Standalone)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ASIO-SDK holen (optional, fuer niedrigste Latenz in der Standalone-App)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          Invoke-WebRequest -Uri "https://www.steinberg.net/asiosdk" -OutFile asio.zip
+          Expand-Archive asio.zip -DestinationPath asiosdk
+          $dir = Get-ChildItem asiosdk -Directory | Select-Object -First 1
+          if (Test-Path "$($dir.FullName)/common/iasiodrv.h") {
+            "ASIO_DIR=$($dir.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+            Write-Host "ASIO-SDK gefunden: $($dir.FullName)"
+          }
+
+      - name: WebView2 holen (eingebettetes YouTube-Fenster)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          nuget install Microsoft.Web.WebView2 -OutputDirectory "$env:USERPROFILE\AppData\Local\PackageManagement\NuGet\Packages"
+
+      - name: Konfigurieren
+        shell: pwsh
+        run: |
+          $cmakeArgs = @("-S", ".", "-B", "build", "-G", "Visual Studio 17 2022", "-A", "x64", "-DDTM_BUILD_STANDALONE=ON")
+          if ($env:ASIO_DIR) { $cmakeArgs += "-DDTM_ASIO_SDK_DIR=$($env:ASIO_DIR)" }
+          cmake @cmakeArgs
+
+      - name: Bauen
+        run: cmake --build build --config Release --target NamPlayer_VST3 NamPlayer_Standalone --parallel
+
+      - name: Paket schnueren
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item -Recurse "build/NamPlayer_artefacts/Release/VST3/NAM Player.vst3" out/
+          Copy-Item "build/NamPlayer_artefacts/Release/Standalone/NAM Player.exe" out/
+          Copy-Item "Scripts/install_windows.bat" out/
+          Copy-Item "LIESMICH.md" out/
+          if ($env:ASIO_DIR) { "ASIO: aktiviert" | Out-File out/build-info.txt } else { "ASIO: nicht enthalten (WASAPI nutzen)" | Out-File out/build-info.txt }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NAM-Player-Windows
+          path: out
+          if-no-files-found: error
+
+  macos:
+    name: macOS Universal (VST3 + AU-Host + Standalone)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Konfigurieren
+        run: cmake -S . -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DDTM_BUILD_STANDALONE=ON
+
+      - name: Bauen
+        run: cmake --build build --config Release --target NamPlayer_VST3 NamPlayer_Standalone -- -quiet
+
+      - name: Ad-hoc signieren und packen
+        run: |
+          VST="build/NamPlayer_artefacts/Release/VST3/NAM Player.vst3"
+          APP="build/NamPlayer_artefacts/Release/Standalone/NAM Player.app"
+          codesign --force --deep --sign - "$VST"
+          codesign --force --deep --sign - "$APP"
+          mkdir -p out
+          ditto "$VST" "out/NAM Player.vst3"
+          ditto "$APP" "out/NAM Player.app"
+          cp Scripts/install_macos.sh out/
+          cp LIESMICH.md out/
+          cd out && ditto -c -k --keepParent . ../NAM-Player-macOS.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NAM-Player-macOS
+          path: NAM-Player-macOS.zip
+          if-no-files-found: error

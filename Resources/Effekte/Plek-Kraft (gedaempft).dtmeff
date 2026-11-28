@@ -1,0 +1,63 @@
+{
+  "dtmeff": 1,
+  "name": "Plek-Kraft (gedämpft)",
+  "author": "DTM",
+  "category": "Dynamics",
+  "description": "Beim gedämpften Spielen (Palm Mute) kommt der Anschlag des Plek kräftiger durch. Näherung über einen Kompressor mit langsamem Angriff, der den Anschlag unangetastet lässt und danach bremst.",
+  "params": [
+    {
+      "id": "plek",
+      "name": "Plek-Kraft",
+      "min": 0,
+      "max": 10,
+      "default": 6
+    },
+    {
+      "id": "dampf",
+      "name": "Dämpfung",
+      "min": 0,
+      "max": 10,
+      "default": 5
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "filter",
+      "mode": "highpass",
+      "freq": 110
+    },
+    {
+      "type": "compressor",
+      "threshold": "-18 - dampf",
+      "ratio": "3 + plek * 0.5",
+      "attack": "20 + plek * 2",
+      "release": 120,
+      "makeup": "plek / 3"
+    },
+    {
+      "type": "filter",
+      "mode": "peak",
+      "freq": 3000,
+      "q": 1.2,
+      "db": "plek * 0.4"
+    },
+    {
+      "type": "filter",
+      "mode": "lowpass",
+      "freq": "6500 - dampf * 300",
+      "q": 0.7
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "dtmeff": 1,
+  "name": "Freeze (Schleife halten)",
+  "author": "DTM",
+  "category": "Delay",
+  "description": "Friert die letzten Sekunden ein und wiederholt sie, solange der Schalter an ist. Schleifenlänge = Regler Länge (max. 2,5 s).",
+  "params": [
+    {
+      "id": "laenge",
+      "name": "Länge",
+      "min": 200,
+      "max": 2500,
+      "default": 1200,
+      "unit": "ms",
+      "log": true
+    },
+    {
+      "id": "freeze",
+      "name": "Freeze",
+      "type": "switch",
+      "default": false
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "gain",
+      "db": "-60 * freeze"
+    },
+    {
+      "type": "delay",
+      "time": "laenge",
+      "feedback": "0.98 * freeze",
+      "mix": "freeze",
+      "tone": 3000
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

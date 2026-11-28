@@ -1,0 +1,53 @@
+{
+  "dtmeff": 1,
+  "author": "DTM",
+  "name": "Gewebe",
+  "category": "Modulation",
+  "description": "Mehrere Modulationen, die sich überlagern: Klang bewegt sich ständig, ohne dass du etwas tust (Näherung)",
+  "params": [
+    {
+      "id": "dicht",
+      "name": "Dichte",
+      "min": 0,
+      "max": 10,
+      "default": 5
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "modulation",
+      "kind": "tremolo",
+      "wave": "sine",
+      "rate": "0.3 + dicht * 0.15",
+      "depth": "dicht/20",
+      "mix": 1
+    },
+    {
+      "type": "modulation",
+      "kind": "vibrato",
+      "wave": "sine",
+      "rate": "0.9 + dicht * 0.1",
+      "depth": "dicht/25",
+      "mix": 1
+    },
+    {
+      "type": "filter",
+      "mode": "peak",
+      "freq": "800 + dicht * 120",
+      "q": 1.5,
+      "db": "dicht * 0.4"
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

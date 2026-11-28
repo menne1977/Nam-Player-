@@ -1,0 +1,18 @@
+{
+  "dtmeff": 1,
+  "name": "Lo-Fi Radio",
+  "author": "DTM",
+  "category": "Filter",
+  "description": "Kleiner Radio-Lautsprecher mit Bit-Reduzierung",
+  "params": [
+    { "id": "dirt", "name": "Dreck", "min": 0, "max": 10, "default": 4 },
+    { "id": "bits", "name": "Bits", "min": 4, "max": 16, "default": 10, "decimals": 0 }
+  ],
+  "chain": [
+    { "type": "filter", "mode": "highpass", "freq": 450, "q": 0.9 },
+    { "type": "filter", "mode": "lowpass", "freq": 3200, "q": 1.2 },
+    { "type": "shaper", "curve": "soft", "drive": "dirt * 2.5", "output": "-dirt * 1.5" },
+    { "type": "crush", "bits": "bits", "downsample": "1 + dirt * 0.4" },
+    { "type": "gain", "db": 4 }
+  ]
+}

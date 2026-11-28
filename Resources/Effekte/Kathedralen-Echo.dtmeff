@@ -1,0 +1,58 @@
+{
+  "dtmeff": 1,
+  "author": "DTM",
+  "name": "Kathedralen-Echo",
+  "category": "Delay",
+  "description": "Ein langer, dunkler Echo-Raum wie in einer Kirche, ganz ohne echten Hall",
+  "params": [
+    {
+      "id": "raum",
+      "name": "Raumgröße",
+      "min": 600,
+      "max": 2400,
+      "default": 1800,
+      "unit": "ms"
+    },
+    {
+      "id": "fb",
+      "name": "Nachhall",
+      "min": 0,
+      "max": 10,
+      "default": 4
+    },
+    {
+      "id": "mix",
+      "name": "Anteil",
+      "min": 0,
+      "max": 10,
+      "default": 4
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "delay",
+      "time": "raum",
+      "feedback": "fb / 12",
+      "mix": "mix/10",
+      "tone": 1800
+    },
+    {
+      "type": "filter",
+      "mode": "lowpass",
+      "freq": 4500,
+      "q": 0.7
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

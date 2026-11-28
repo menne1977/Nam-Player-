@@ -1,0 +1,47 @@
+{
+  "dtmeff": 1,
+  "author": "DTM",
+  "name": "Telefonleitung",
+  "category": "Lo-Fi",
+  "description": "Klingt, als käme die Gitarre aus einer alten Telefonleitung: schmales Band, leichtes Crushing",
+  "params": [
+    {
+      "id": "grob",
+      "name": "Grobheit",
+      "min": 0,
+      "max": 10,
+      "default": 2
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "filter",
+      "mode": "highpass",
+      "freq": 300,
+      "q": 0.8
+    },
+    {
+      "type": "filter",
+      "mode": "lowpass",
+      "freq": 3400,
+      "q": 0.8
+    },
+    {
+      "type": "crush",
+      "bits": "16 - grob",
+      "downsample": "1 + grob / 5"
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

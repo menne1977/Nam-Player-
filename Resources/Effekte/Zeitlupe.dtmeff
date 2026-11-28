@@ -1,0 +1,56 @@
+{
+  "dtmeff": 1,
+  "author": "DTM",
+  "name": "Zeitlupe",
+  "category": "Pitch",
+  "description": "Eine Oktave tiefer, dunkel gefiltert und mit langsamem Tremolo, als liefe die Zeit langsamer",
+  "params": [
+    {
+      "id": "mix",
+      "name": "Anteil",
+      "min": 0,
+      "max": 10,
+      "default": 6
+    },
+    {
+      "id": "puls",
+      "name": "Puls",
+      "min": 0,
+      "max": 10,
+      "default": 4
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": -2,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "pitch",
+      "semitones": -12,
+      "mix": "mix/10"
+    },
+    {
+      "type": "filter",
+      "mode": "lowpass",
+      "freq": 1400,
+      "q": 0.7
+    },
+    {
+      "type": "modulation",
+      "kind": "tremolo",
+      "wave": "sine",
+      "rate": 0.7,
+      "depth": "puls/12",
+      "mix": 1
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

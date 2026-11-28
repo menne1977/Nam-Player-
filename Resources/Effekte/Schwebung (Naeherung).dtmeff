@@ -1,0 +1,47 @@
+{
+  "dtmeff": 1,
+  "name": "Schwebung (Näherung)",
+  "author": "DTM",
+  "category": "Pitch",
+  "description": "Leicht verstimmte Kopien schwingen gegeneinander. Näherung über zwei hintereinander geschaltete Pitch-Bausteine, nicht getestet",
+  "params": [
+    {
+      "id": "spread",
+      "name": "Verstimmung",
+      "min": 0,
+      "max": 10,
+      "default": 3
+    },
+    {
+      "id": "mix",
+      "name": "Mix",
+      "min": 0,
+      "max": 10,
+      "default": 4
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "pitch",
+      "semitones": "spread * 0.03",
+      "mix": "mix/10"
+    },
+    {
+      "type": "pitch",
+      "semitones": "-spread * 0.03",
+      "mix": "mix/10"
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

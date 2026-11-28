@@ -1,0 +1,76 @@
+{
+  "dtmeff": 1,
+  "name": "Box-Näherung (Gain und Last)",
+  "author": "DTM",
+  "category": "Cab",
+  "description": "Näherung einer Gitarrenbox: Amp-Gain treibt die Box in die Verzerrung, Last bremst die Membran und verändert die Resonanz. Keine echte Lautsprecher-Simulation.",
+  "params": [
+    {
+      "id": "gain",
+      "name": "Amp-Gain",
+      "min": 0,
+      "max": 10,
+      "default": 5
+    },
+    {
+      "id": "last",
+      "name": "Last",
+      "min": 0,
+      "max": 10,
+      "default": 5
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "filter",
+      "mode": "highpass",
+      "freq": 70
+    },
+    {
+      "type": "filter",
+      "mode": "peak",
+      "freq": 100,
+      "q": 1.2,
+      "db": "2 + last * 0.3"
+    },
+    {
+      "type": "shaper",
+      "curve": "soft",
+      "drive": "2 + gain * 2",
+      "output": -8
+    },
+    {
+      "type": "compressor",
+      "threshold": "-14 - last * 1.5",
+      "ratio": "1.5 + last * 0.4",
+      "attack": 15,
+      "release": 150,
+      "makeup": 0
+    },
+    {
+      "type": "filter",
+      "mode": "peak",
+      "freq": 3500,
+      "q": 1.5,
+      "db": 3
+    },
+    {
+      "type": "filter",
+      "mode": "lowpass",
+      "freq": "7000 - last * 250",
+      "q": 0.7
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

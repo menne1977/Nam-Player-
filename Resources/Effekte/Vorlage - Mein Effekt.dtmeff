@@ -1,0 +1,30 @@
+{
+  "dtmeff": 1,
+  "name": "Vorlage - Mein Effekt",
+  "author": "Dein Name",
+  "category": "Drive",
+  "description": "Startpunkt fuer eigene Effekte: kopieren, umbenennen, Werte aendern. Alles mit \"comment\" ist nur Erklaerung.",
+  "params": [
+    { "id": "drive", "name": "Drive", "min": 0, "max": 10, "default": 5,
+      "comment": "Normaler Drehregler 0..10" },
+    { "id": "tone", "name": "Tone", "min": 600, "max": 8000, "default": 2500, "unit": "Hz", "log": true, "decimals": 0,
+      "comment": "log: true = Regler verteilt Frequenzen gleichmaessig nach Gehoer" },
+    { "id": "farbe", "name": "Charakter", "choices": ["Weich", "Mittig", "Hell"], "default": 1,
+      "comment": "Auswahl-Schalter: Wert ist 0, 1 oder 2" },
+    { "id": "boost", "name": "Boost", "type": "switch", "default": false,
+      "comment": "Ein/Aus-Schalter: Wert ist 0 oder 1" },
+    { "id": "level", "name": "Level", "min": -24, "max": 12, "default": 0, "unit": "dB" }
+  ],
+  "chain": [
+    { "type": "gate", "threshold": -70, "release": 80,
+      "comment": "Rauschsperre vor dem Verzerrer" },
+    { "type": "filter", "mode": "highpass", "freq": "map(drive, 0, 10, 80, 300)", "q": 0.6,
+      "comment": "Mehr Drive = mehr Bass weg vor dem Clipping (straffer)" },
+    { "type": "filter", "mode": "peak", "freq": 800, "q": 0.8, "db": "farbe * 3",
+      "comment": "Charakter: 0 dB / +3 dB / +6 dB Mitten" },
+    { "type": "shaper", "curve": "tube", "drive": "8 + drive * 3.5 + boost * 8", "bias": 0.05, "output": "-6 - drive * 0.7",
+      "comment": "Kennlinien: soft, hard, tube, diode, fuzz, fold, rectify" },
+    { "type": "filter", "mode": "lowpass", "freq": "tone * (1 + farbe * 0.25)", "q": 0.7 },
+    { "type": "gain", "db": "level + boost * 2" }
+  ]
+}

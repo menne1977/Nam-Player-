@@ -1,0 +1,47 @@
+{
+  "dtmeff": 1,
+  "name": "Vibrato Ruhig",
+  "author": "DTM",
+  "category": "Modulation",
+  "description": "Tonhöhen-Schwankung, weich und langsam",
+  "params": [
+    {
+      "id": "rate",
+      "name": "Geschwindigkeit",
+      "min": 0.5,
+      "max": 8,
+      "default": 4,
+      "unit": "Hz",
+      "log": true
+    },
+    {
+      "id": "depth",
+      "name": "Tiefe",
+      "min": 0,
+      "max": 10,
+      "default": 4
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "modulation",
+      "kind": "vibrato",
+      "wave": "sine",
+      "rate": "rate",
+      "depth": "depth/10",
+      "mix": 1
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

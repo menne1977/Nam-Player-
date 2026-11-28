@@ -1,0 +1,49 @@
+{
+  "dtmeff": 1,
+  "author": "DTM",
+  "name": "Engels-Hall",
+  "category": "Delay",
+  "description": "Ein heller Echo-Schimmer, der über dem Ton schwebt: Oktave hoch, dazu Echo",
+  "params": [
+    {
+      "id": "glanz",
+      "name": "Glanz",
+      "min": 0,
+      "max": 10,
+      "default": 4
+    },
+    {
+      "id": "fb",
+      "name": "Wiederholungen",
+      "min": 0,
+      "max": 10,
+      "default": 3
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": -3,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "pitch",
+      "semitones": 12,
+      "mix": "glanz/20"
+    },
+    {
+      "type": "delay",
+      "time": 420,
+      "feedback": "fb/14",
+      "mix": 0.35,
+      "tone": 7000
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

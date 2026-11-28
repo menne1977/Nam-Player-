@@ -1,0 +1,52 @@
+{
+  "dtmeff": 1,
+  "author": "DTM",
+  "name": "Wetterfront",
+  "category": "Filter",
+  "description": "Eine Wolke zieht über den Klang: mit dem Expression-Pedal wird er dunkler, wenn sie näher kommt, und heller, wenn sie weiterzieht",
+  "params": [
+    {
+      "id": "dunkel",
+      "name": "Dunkelste Stelle",
+      "min": 200,
+      "max": 2000,
+      "default": 400,
+      "unit": "Hz"
+    },
+    {
+      "id": "hell",
+      "name": "Hellste Stelle",
+      "min": 2000,
+      "max": 12000,
+      "default": 9000,
+      "unit": "Hz"
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "filter",
+      "mode": "lowpass",
+      "freq": "logmap(exp1, 0, 1, dunkel, hell)",
+      "q": 0.9
+    },
+    {
+      "type": "filter",
+      "mode": "peak",
+      "freq": "logmap(exp1, 0, 1, 300, 1500)",
+      "q": 1.2,
+      "db": "2 * (1 - exp1)"
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

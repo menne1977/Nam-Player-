@@ -1,0 +1,35 @@
+{
+  "dtmeff": 1,
+  "name": "Ton-Pedal (exp1)",
+  "author": "DTM",
+  "category": "Filter",
+  "description": "Dunkel bis hell über das Expression-Pedal",
+  "params": [
+    {
+      "id": "low",
+      "name": "Dunkel (Hz)",
+      "min": 300,
+      "max": 2000,
+      "default": 800,
+      "unit": "Hz",
+      "log": true
+    },
+    {
+      "id": "high",
+      "name": "Hell (Hz)",
+      "min": 2000,
+      "max": 12000,
+      "default": 8000,
+      "unit": "Hz",
+      "log": true
+    }
+  ],
+  "chain": [
+    {
+      "type": "filter",
+      "mode": "lowpass",
+      "freq": "logmap(exp1, 0, 1, low, high)",
+      "q": 0.7
+    }
+  ]
+}

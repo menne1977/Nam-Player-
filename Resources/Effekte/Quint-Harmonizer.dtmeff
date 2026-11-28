@@ -1,0 +1,35 @@
+{
+  "dtmeff": 1,
+  "name": "Quint-Harmonizer",
+  "author": "DTM",
+  "category": "Pitch",
+  "description": "Quinte darüber dazu, feste Intervall-Harmonie",
+  "params": [
+    {
+      "id": "mix",
+      "name": "Quinte",
+      "min": 0,
+      "max": 10,
+      "default": 4
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "pitch",
+      "semitones": 7,
+      "mix": "mix/10"
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

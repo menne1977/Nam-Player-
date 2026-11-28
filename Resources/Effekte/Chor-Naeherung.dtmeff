@@ -1,0 +1,62 @@
+{
+  "dtmeff": 1,
+  "author": "DTM",
+  "name": "Chor (Näherung)",
+  "category": "Modulation",
+  "description": "Breiter Chor-Klang mit langsamer Verstimmung, Näherung eines mehrstimmigen Chors",
+  "params": [
+    {
+      "id": "tempo",
+      "name": "Tempo",
+      "min": 0.2,
+      "max": 3,
+      "default": 0.8,
+      "unit": "Hz"
+    },
+    {
+      "id": "tiefe",
+      "name": "Tiefe",
+      "min": 0,
+      "max": 10,
+      "default": 5
+    },
+    {
+      "id": "mix",
+      "name": "Mix",
+      "min": 0,
+      "max": 10,
+      "default": 5
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "modulation",
+      "kind": "chorus",
+      "wave": "sine",
+      "rate": "tempo",
+      "depth": "tiefe/10",
+      "mix": "mix/10",
+      "feedback": 0.2
+    },
+    {
+      "type": "modulation",
+      "kind": "vibrato",
+      "wave": "triangle",
+      "rate": "tempo * 1.7",
+      "depth": "tiefe/25",
+      "mix": 1
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

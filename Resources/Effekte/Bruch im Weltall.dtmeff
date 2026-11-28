@@ -1,0 +1,76 @@
+{
+  "dtmeff": 1,
+  "name": "Bruch im Weltall",
+  "author": "DTM",
+  "category": "Pitch",
+  "description": "Vom schweren Doom ins Weltall: das Expression-Pedal ganz unten ist schwer und dunkel, ganz oben schwebend und hell. Der Übergang ist der Bruch.",
+  "params": [
+    {
+      "id": "stark",
+      "name": "Schwere-Stärke",
+      "min": 0,
+      "max": 10,
+      "default": 6
+    },
+    {
+      "id": "weite",
+      "name": "Weite",
+      "min": 0,
+      "max": 10,
+      "default": 6
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": -2,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "pitch",
+      "semitones": -12,
+      "mix": "(1 - exp1) * stark / 25"
+    },
+    {
+      "type": "pitch",
+      "semitones": 12,
+      "mix": "exp1 * 0.35"
+    },
+    {
+      "type": "shaper",
+      "curve": "tube",
+      "drive": "1 + (1 - exp1) * stark * 0.8",
+      "bias": -0.3,
+      "output": -6
+    },
+    {
+      "type": "filter",
+      "mode": "lowpass",
+      "freq": "logmap(exp1, 0, 1, 400, 12000)",
+      "q": 0.8
+    },
+    {
+      "type": "modulation",
+      "kind": "chorus",
+      "wave": "sine",
+      "rate": 0.2,
+      "depth": "exp1 * weite / 20",
+      "mix": "exp1 * 0.6",
+      "feedback": 0.1
+    },
+    {
+      "type": "delay",
+      "time": 700,
+      "feedback": "exp1 * weite / 18",
+      "mix": "exp1 * weite / 25",
+      "tone": 5000
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

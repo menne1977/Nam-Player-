@@ -1,0 +1,15 @@
+{
+  "dtmeff": 1,
+  "name": "Vintage Tremolo",
+  "author": "DTM",
+  "category": "Modulation",
+  "description": "Roehren-Tremolo; Tempo folgt auf Wunsch den BPM",
+  "params": [
+    { "id": "speed", "name": "Speed", "min": 0.5, "max": 12, "default": 5, "unit": "Hz", "log": true },
+    { "id": "intensity", "name": "Intensity", "min": 0, "max": 1, "default": 0.6, "decimals": 2 },
+    { "id": "sync", "name": "BPM-Sync", "type": "switch", "default": 0 }
+  ],
+  "chain": [
+    { "type": "modulation", "kind": "tremolo", "wave": "triangle", "rate": "sync * bpm / 60 * 2 + (1 - sync) * speed", "depth": "intensity" }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "dtmeff": 1,
+  "name": "Rauschgate",
+  "author": "DTM",
+  "category": "Dynamics",
+  "description": "Schneidet Rauschen zwischen den Tönen ab",
+  "params": [
+    {
+      "id": "thr",
+      "name": "Schwelle",
+      "min": -80,
+      "max": -20,
+      "default": -50,
+      "unit": "dB"
+    },
+    {
+      "id": "rel",
+      "name": "Ausklingen",
+      "min": 20,
+      "max": 400,
+      "default": 90,
+      "unit": "ms"
+    }
+  ],
+  "chain": [
+    {
+      "type": "gate",
+      "threshold": "thr",
+      "release": "rel"
+    }
+  ]
+}

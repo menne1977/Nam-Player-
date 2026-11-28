@@ -1,0 +1,53 @@
+{
+  "dtmeff": 1,
+  "author": "DTM",
+  "name": "Unterwasser",
+  "category": "Filter",
+  "description": "Dumpf und wabernd, als läge die Gitarre unter Wasser",
+  "params": [
+    {
+      "id": "tiefe",
+      "name": "Tiefe",
+      "min": 0,
+      "max": 10,
+      "default": 5
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "filter",
+      "mode": "lowpass",
+      "freq": "800 - tiefe * 40",
+      "q": 1.1
+    },
+    {
+      "type": "modulation",
+      "kind": "chorus",
+      "wave": "sine",
+      "rate": 0.4,
+      "depth": "tiefe/12",
+      "mix": 0.6,
+      "feedback": 0.1
+    },
+    {
+      "type": "modulation",
+      "kind": "vibrato",
+      "wave": "sine",
+      "rate": 0.6,
+      "depth": "tiefe/30",
+      "mix": 1
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

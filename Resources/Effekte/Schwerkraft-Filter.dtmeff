@@ -1,0 +1,48 @@
+{
+  "dtmeff": 1,
+  "author": "DTM",
+  "name": "Schwerkraft-Filter",
+  "category": "Filter",
+  "description": "Der Filter fällt beim Anschlag nach unten und hebt sich langsam wieder, wie ein Stein im Wasser (Näherung über Auto-Wah)",
+  "params": [
+    {
+      "id": "tiefe",
+      "name": "Tiefe",
+      "min": 0,
+      "max": 10,
+      "default": 6
+    },
+    {
+      "id": "fall",
+      "name": "Fallzeit",
+      "min": 20,
+      "max": 400,
+      "default": 150,
+      "unit": "ms"
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "autowah",
+      "mode": "lowpass",
+      "min": 200,
+      "max": "200 + tiefe * 200",
+      "q": 3,
+      "sensitivity": 0.7,
+      "attack": "fall / 10",
+      "release": "fall * 6"
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

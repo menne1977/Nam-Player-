@@ -1,0 +1,51 @@
+{
+  "dtmeff": 1,
+  "name": "Doppel-Echo",
+  "author": "DTM",
+  "category": "Delay",
+  "description": "Zwei Echos hintereinander, unregelmäßig und räumlich",
+  "params": [
+    {
+      "id": "fb",
+      "name": "Wiederholungen",
+      "min": 0,
+      "max": 10,
+      "default": 3
+    },
+    {
+      "id": "mix",
+      "name": "Echo-Anteil",
+      "min": 0,
+      "max": 10,
+      "default": 3
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "delay",
+      "time": 260,
+      "feedback": "fb/14",
+      "mix": "mix/10",
+      "tone": 4500
+    },
+    {
+      "type": "delay",
+      "time": 470,
+      "feedback": "fb/16",
+      "mix": "mix/12",
+      "tone": 3000
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

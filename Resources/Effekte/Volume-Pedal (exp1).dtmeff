@@ -1,0 +1,31 @@
+{
+  "dtmeff": 1,
+  "name": "Volume-Pedal (exp1)",
+  "author": "DTM",
+  "category": "Utility",
+  "description": "Lautstärke über das Expression-Pedal",
+  "params": [
+    {
+      "id": "lo",
+      "name": "Minimum",
+      "min": -60,
+      "max": -6,
+      "default": -40,
+      "unit": "dB"
+    },
+    {
+      "id": "hi",
+      "name": "Maximum",
+      "min": -6,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "gain",
+      "db": "map(exp1, 0, 1, lo, hi)"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "dtmeff": 1,
+  "author": "DTM",
+  "name": "Sender-Suche (Näherung)",
+  "category": "Filter",
+  "description": "Der Filter tastet beim Anschlag die Frequenzen ab, als suche er einen Radiosender. Näherung über Auto-Wah",
+  "params": [
+    {
+      "id": "suche",
+      "name": "Suchtempo",
+      "min": 20,
+      "max": 300,
+      "default": 120,
+      "unit": "ms"
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "autowah",
+      "mode": "bandpass",
+      "min": 400,
+      "max": 3000,
+      "q": 6,
+      "sensitivity": 0.9,
+      "attack": "suche / 20",
+      "release": "suche * 2"
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

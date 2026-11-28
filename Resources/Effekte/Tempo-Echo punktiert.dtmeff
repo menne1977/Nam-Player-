@@ -1,0 +1,44 @@
+{
+  "dtmeff": 1,
+  "name": "Tempo-Echo punktiert",
+  "author": "DTM",
+  "category": "Delay",
+  "description": "Echo im Takt, punktierte Achtel bei jedem Tempo",
+  "params": [
+    {
+      "id": "fb",
+      "name": "Wiederholungen",
+      "min": 0,
+      "max": 10,
+      "default": 3
+    },
+    {
+      "id": "mix",
+      "name": "Echo-Anteil",
+      "min": 0,
+      "max": 10,
+      "default": 3
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "delay",
+      "time": "60000 / bpm * 0.75",
+      "feedback": "fb/12",
+      "mix": "mix/10",
+      "tone": 4000
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

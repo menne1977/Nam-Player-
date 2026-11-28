@@ -1,0 +1,43 @@
+{
+  "dtmeff": 1,
+  "name": "Bass-Schub",
+  "author": "DTM",
+  "category": "EQ",
+  "description": "Mehr Tiefe und Druck, Mitten etwas zurück",
+  "params": [
+    {
+      "id": "bass",
+      "name": "Bass",
+      "min": 0,
+      "max": 10,
+      "default": 5
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "filter",
+      "mode": "lowshelf",
+      "freq": 120,
+      "db": "bass * 0.6"
+    },
+    {
+      "type": "filter",
+      "mode": "peak",
+      "freq": 700,
+      "q": 0.8,
+      "db": "-bass * 0.3"
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}

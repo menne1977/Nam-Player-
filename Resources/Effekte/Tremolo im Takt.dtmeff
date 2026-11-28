@@ -1,0 +1,33 @@
+{
+  "dtmeff": 1,
+  "name": "Tremolo im Takt",
+  "author": "DTM",
+  "category": "Modulation",
+  "description": "Lautstärke-Puls im Tempo, Achtel oder Viertel",
+  "params": [
+    {
+      "id": "div",
+      "name": "Teilung",
+      "min": 1,
+      "max": 4,
+      "default": 2
+    },
+    {
+      "id": "depth",
+      "name": "Tiefe",
+      "min": 0,
+      "max": 10,
+      "default": 6
+    }
+  ],
+  "chain": [
+    {
+      "type": "modulation",
+      "kind": "tremolo",
+      "wave": "square",
+      "rate": "bpm / 60 * div / 2",
+      "depth": "depth/10",
+      "mix": 1
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "dtmeff": 1,
+  "name": "Dunkel-Verzerrer (manuell)",
+  "author": "DTM",
+  "category": "Drive",
+  "description": "Dunkle Töne werden stärker verzerrt als helle. Manuelle Einstellung über Regler, die automatische Einmessung kommt später als eigener Block.",
+  "params": [
+    {
+      "id": "stark",
+      "name": "Verzerrung",
+      "min": 0,
+      "max": 10,
+      "default": 5
+    },
+    {
+      "id": "dunkel",
+      "name": "Dunkel-Verstärkung",
+      "min": 0,
+      "max": 10,
+      "default": 5
+    },
+    {
+      "id": "hell",
+      "name": "Hell-Ausgleich",
+      "min": 0,
+      "max": 10,
+      "default": 5
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "min": -24,
+      "max": 12,
+      "default": -3,
+      "unit": "dB"
+    }
+  ],
+  "chain": [
+    {
+      "type": "filter",
+      "mode": "highpass",
+      "freq": 100
+    },
+    {
+      "type": "filter",
+      "mode": "lowshelf",
+      "freq": 350,
+      "db": "dunkel * 0.9"
+    },
+    {
+      "type": "shaper",
+      "curve": "soft",
+      "drive": "6 + stark * 2",
+      "output": -8
+    },
+    {
+      "type": "filter",
+      "mode": "highshelf",
+      "freq": 2500,
+      "db": "-hell * 0.6"
+    },
+    {
+      "type": "filter",
+      "mode": "lowpass",
+      "freq": 7000,
+      "q": 0.7
+    },
+    {
+      "type": "gain",
+      "db": "volume"
+    }
+  ]
+}
