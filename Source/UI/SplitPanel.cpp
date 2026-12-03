@@ -63,6 +63,10 @@ SplitPanel::SplitPanel (TitanProcessor& p) : proc (p)
     splitOn = makeToggle ("sp_on", "SPLIT-RACK AN", Theme::accent);
     addKnob (topKnobs, "sp_pos", Theme::accent);
     addKnob (topKnobs, "sp_level", Theme::accent);
+    addKnob (topKnobs, "sp_mode", Theme::accent);
+    addKnob (topKnobs, "sp_blend", Theme::accent);
+    autoLevel = makeToggle ("sp_auto", "Auto-Pegel", Theme::accent);
+    autoLevel->button.setTooltip (juce::String::fromUTF8 ("Im Parallel-Modus wird die Summe der Spuren automatisch abgesenkt, damit nichts übersteuert."));
     for (int l = 0; l < SplitRack::kLanes; ++l) buildLane (l);
     refresh();
     startTimerHz (10);
@@ -196,6 +200,11 @@ void SplitPanel::timerCallback()
     for (auto& u : lanes)
         for (auto* list : { &u.namKnobs, &u.wireKnobs, &u.irKnobs })
             for (auto* c : *list) c->updateMidiBadge();
+    // In "Parallel" und "Reihe" bestimmt der Modus die Verdrahtung: die Sende-Regler werden ausgegraut
+    const bool free = mode() == 0;
+    for (auto& u : lanes)
+        for (int k = 0; k < juce::jmin (3, u.wireKnobs.size()); ++k)
+            if (u.wireKnobs[k]->isEnabled() != free) { u.wireKnobs[k]->setEnabled (free); u.wireKnobs[k]->setAlpha (free ? 1.0f : 0.35f); }
     repaint (schematicArea);
 }
 
@@ -271,6 +280,9 @@ void SplitPanel::resized()
         splitOn->button.setBounds (t.removeFromLeft (170).withSizeKeepingCentre (160, 30));
         topKnobs[0]->setBounds (t.removeFromLeft (kKnobW + 8).withHeight (kKnobH - 6));
         topKnobs[1]->setBounds (t.removeFromLeft (kKnobW + 8).withHeight (kKnobH - 6));
+        topKnobs[2]->setBounds (t.removeFromLeft (150).withHeight (kKnobH - 6));     // Modus
+        topKnobs[3]->setBounds (t.removeFromLeft (kKnobW + 8).withHeight (kKnobH - 6)); // Blend A/B
+        autoLevel->button.setBounds (t.removeFromLeft (110).withSizeKeepingCentre (104, 26));
         schematicArea = t.reduced (12, 0);
     }
     r.removeFromTop (6);
@@ -355,6 +367,50 @@ void SplitPanel::resized()
 }
 
 // ------------------------------------------------------------------ Zeichnen
+int SplitPanel::mode() const { return juce::jlimit (0, 2, juce::roundToInt (real ("sp_mode"))); }
+
+float SplitPanel::effFromIn (int l) const
+{
+    const bool on = real (splitLaneId (l, "on")) >= 0.5f;
+    if (mode() == 1) return on ? 100.0f : 0.0f;
+    if (mode() == 2)
+    {
+        for (int k = 0; k < l; ++k) if (real (splitLaneId (k, "on")) >= 0.5f) return 0.0f;
+        if (on) return 100.0f;
+        for (int k = 0; k < SplitRack::kLanes; ++k) if (real (splitLaneId (k, "on")) >= 0.5f) return 0.0f;
+        return l == 0 ? 100.0f : 0.0f;
+    }
+    return real (splitLaneId (l, "fi"));
+}
+
+float SplitPanel::effSend (int l, int j) const
+{
+    if (mode() == 1) return 0.0f;
+    if (mode() == 2)
+    {
+        if (j >= l || real (splitLaneId (l, "on")) < 0.5f || real (splitLaneId (j, "on")) < 0.5f) return 0.0f;
+        for (int k = j + 1; k < l; ++k) if (real (splitLaneId (k, "on")) >= 0.5f) return 0.0f;
+        return 100.0f;
+    }
+    return real (splitLaneId (l, "f" + juce::String (j)));
+}
+
+bool SplitPanel::effAudible (int l) const
+{
+    const bool on = real (splitLaneId (l, "on")) >= 0.5f;
+    if (mode() == 2)
+    {
+        int last = -1;
+        for (int k = 0; k < SplitRack::kLanes; ++k) if (real (splitLaneId (k, "on")) >= 0.5f) last = k;
+        return l == (last < 0 ? 0 : last);
+    }
+    bool a = real (splitLaneId (l, "oon")) >= 0.5f && real (splitLaneId (l, "olvl")) > -59.5f;
+    if (mode() == 1) a = a && on;
+    const float b = real ("sp_blend");
+    if (mode() != 2 && ((l == 0 && b >= 99.5f) || (l == 1 && b <= -99.5f))) a = false;
+    return a;
+}
+
 void SplitPanel::drawSchematic (juce::Graphics& g, juce::Rectangle<float> r)
 {
     using namespace juce;
@@ -396,16 +452,16 @@ void SplitPanel::drawSchematic (juce::Graphics& g, juce::Rectangle<float> r)
     for (int l = 0; l < 3; ++l)
     {
         const auto col = laneColour (l);
-        const float fi = real (splitLaneId (l, "fi"));
+        const float fi = effFromIn (l);
         line (in.translated (7, 0), { box[l].getX() - 1, box[l].getCentreY() }, l == 0 ? cy : (l == 1 ? cy - 26.0f : cy + 30.0f + 0.0f), col, alphaOf (fi), 2.0f + fi * 0.02f);
         // Spur -> OUT
-        const bool oon = real (splitLaneId (l, "oon")) >= 0.5f && real (splitLaneId (l, "olvl")) > -59.5f;
+        const bool oon = effAudible (l);
         line ({ box[l].getRight() + 1, box[l].getCentreY() }, out.translated (-7, 0), l == 0 ? cy : (l == 1 ? cy + 26.0f : cy - 30.0f), col, oon ? (on ? 0.9f : 0.2f) : 0.08f, 2.0f);
         // Spur j -> Spur l
         for (int j = 0; j < 3; ++j)
         {
             if (j == l) continue;
-            const float f = real (splitLaneId (l, "f" + juce::String (j)));
+            const float f = effSend (l, j);
             if (f < 0.5f) continue;
             const bool fwd = j < l;
             const float curve = fwd ? box[l].getY() - 22.0f : box[l].getBottom() + 22.0f;
@@ -432,7 +488,10 @@ void SplitPanel::drawSchematic (juce::Graphics& g, juce::Rectangle<float> r)
     }
     g.setColour (Theme::textFaint);
     g.setFont (Fonts::body (11.5f));
-    g.drawFittedText (String::fromUTF8 ("Reihe: Spur B \"von Spur A\" 100 %, \"von Eingang\" 0 %, nur B hörbar.   Parallel: alle \"von Eingang\", alle hörbar.   Schleifen werden automatisch aufgebrochen."),
+    const String hintText = mode() == 1 ? String::fromUTF8 ("PARALLEL: alle eingeschalteten Spuren vom Eingang, Blend mischt A und B.  Laufzeiten werden ausgeglichen.")
+                          : mode() == 2 ? String::fromUTF8 ("REIHE: A → B → C (nur eingeschaltete Spuren), zu hören ist die letzte Spur mit ihrem Mixer.")
+                          : String::fromUTF8 ("FREI: Reihe = B \"von Spur A\" 100 %, \"von Eingang\" 0 %.  Parallel = alle \"von Eingang\".  Schleifen werden aufgebrochen.");
+    g.drawFittedText (hintText,
                       r.reduced (10, 2).removeFromBottom (14).toNearestInt(), Justification::centred, 1, 0.7f);
 }
 

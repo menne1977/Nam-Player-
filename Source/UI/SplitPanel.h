@@ -56,10 +56,15 @@ private:
     float real (const juce::String& id) const;
     static juce::Colour laneColour (int lane);
     void drawSchematic (juce::Graphics&, juce::Rectangle<float> r);
+    // Tatsaechliche Verdrahtung je nach Modus (fuer die Skizze)
+    float effFromIn (int lane) const;
+    float effSend (int lane, int from) const;
+    bool effAudible (int lane) const;
+    int mode() const;
 
     TitanProcessor& proc;
     std::array<LaneUi, SplitRack::kLanes> lanes;
-    std::unique_ptr<ToggleCtl> splitOn;
+    std::unique_ptr<ToggleCtl> splitOn, autoLevel;
     juce::OwnedArray<ParamControl> topKnobs;
     juce::Rectangle<int> topArea, schematicArea;
     std::unique_ptr<juce::FileChooser> chooser;

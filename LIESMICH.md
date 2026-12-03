@@ -226,3 +226,19 @@ Eigene Effekte ohne Programmieren und ohne Update: eine Textdatei mit bis zu 8 R
 - Neue Beispiele aus Updates landen automatisch im Effekte-Ordner; eigene oder geänderte Dateien werden nie überschrieben
 - Regler eigener Effekte zeigen jetzt ihre echten Werte (z. B. „2.50 kHz“ statt „0.54“)
 - Selbsttest prüft alle mitgelieferten Effekte und die Fehlermeldungen
+
+## Split-Rack – Modus, Blend und sauberer Klang
+Im Reiter **SPLIT-RACK (3x NAM)** oben:
+- **Modus**
+  - **Frei (Matrix):** wie bisher – jede Spur mit „von Eingang“ und „von Spur …“ frei verdrahten.
+  - **Parallel:** alle eingeschalteten Spuren bekommen die Gitarre direkt, alle hörbaren Spuren werden gemischt (zwei oder drei Amps gleichzeitig).
+  - **Reihe A→B→C:** die eingeschalteten Spuren hintereinander (z. B. Pedal-NAM in A, Amp-NAM in B). Zu hören ist die letzte Spur mit ihrem Mixer.
+  In Parallel und Reihe sind die Sende-Regler ausgegraut, die Skizze zeigt die echte Verdrahtung.
+- **Blend A ↔ B:** Mitte = A und B voll, nach links nur A, nach rechts nur B – mit gleichbleibender Lautheit beim Überblenden. Gut per Expression-Pedal (Rechtsklick → MIDI-Learn).
+- **Auto-Pegel:** senkt im Parallel-Modus die Summe ab, damit zwei/drei Amps zusammen nicht übersteuern.
+
+Für Klang und Spielgefühl (läuft automatisch):
+- Alle Pegel-, Panorama-, Sende- und Blend-Regler werden geglättet – kein Knacksen beim Drehen oder Automatisieren.
+- „Spur an/aus“ und das Laden eines neuen NAM-Modells werden weich überblendet statt hart geschaltet.
+- **Laufzeit-Ausgleich:** Braucht ein Modell Resampling (andere Abtastrate als das Interface), ist es ein paar Samples später dran. Die anderen Spuren werden passend verzögert, damit parallele Amps nicht hohl oder phasig klingen. Ohne Resampling gibt es keine zusätzliche Latenz.
+- Alte Presets klingen genau wie vorher (Standard: Modus „Frei“, Blend Mitte).

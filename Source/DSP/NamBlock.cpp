@@ -222,6 +222,8 @@ void NamBlock::prepare (double sampleRate, int maxBlock)
 
 void NamBlock::reset() {}
 
+int NamBlock::getLatency() const { return resampler ? resampler->GetLatency() : 0; }
+
 void NamBlock::paramsChanged()
 {
     // Pegel aus Modell: Bezugspegel des Interfaces minus Aufnahmepegel des Modells, damit es so stark zerrt wie der echte Amp

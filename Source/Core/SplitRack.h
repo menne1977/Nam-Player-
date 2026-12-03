@@ -17,6 +17,12 @@ namespace dtm
 //   Spur-Ausgang -> Mixer (Pegel, Panorama, Phase, an/aus) -> weiter in der Kette
 // Reihenschaltung: B "von A" auf 100 %, "von Eingang" auf 0, nur B hoerbar. Parallel: alle von Eingang, alle hoerbar.
 // Rueckkopplungen sind nicht moeglich: Schleifen werden automatisch aufgebrochen.
+// Modus: "Frei" = Matrix wie oben, "Parallel" = alle eingeschalteten Spuren vom Eingang (mit Auto-Pegel),
+//        "Reihe" = A -> B -> C (nur eingeschaltete Spuren), zu hoeren ist die letzte Spur.
+// Blend A <-> B: Mitte = beide voll, links nur A, rechts nur B (gleiche Lautheit beim Ueberblenden).
+// Klang/Spielgefuehl: alle Pegel/Sende-Regler werden geglaettet (keine Knackser), Spur an/aus und Modellwechsel
+// werden weich ueberblendet, und unterschiedliche Laufzeiten der Spuren (z. B. Resampling eines Modells)
+// werden automatisch ausgeglichen, damit parallele Amps nicht hohl/phasig klingen.
 // Alle Regler sind normale Plugin-Parameter (0..1) und damit automatisierbar und per MIDI steuerbar.
 struct SplitParamDef
 {
@@ -56,6 +62,7 @@ public:
     float getLaneLevel (int lane) const { return lanes[(size_t) lane].level.load(); }
 
     int getPosition() const;   // Anzahl Kettenplaetze VOR dem Split
+    int getLatency() const { return latencyNow.load(); }   // Laufzeit des Split-Rack in Samples (Anzeige)
     bool isOn() const;
 
 private:
@@ -71,7 +78,15 @@ private:
         IrBank ir;
         std::atomic<NamBlock*> nam { nullptr };
         std::atomic<float> level { 0.0f };
-        std::vector<float> x, oL, oR;
+        std::vector<float> x, oL, oR, dry;
+        // Glaettung (Audio-Thread)
+        Smoother sIn, sGL, sGR, sWet, sFade;
+        std::array<Smoother, 3> sSend;
+        NamBlock* lastNam = nullptr;
+        // Laufzeit-Ausgleich
+        DelayLine hist;          // Verlauf des Spur-Ausgangs (mono), fuer Sendungen an spaetere Spuren
+        DelayLine dryLine;       // Bypass-Weg mit derselben Laufzeit wie das Modell
+        DelayLine outL, outR;    // Ausrichtung der Spur-Ausgaenge vor dem Mixer
     };
 
     float real (int idx) const noexcept;
@@ -82,7 +97,11 @@ private:
     const std::vector<SplitParamDef>& defs;
     std::vector<std::atomic<float>*> raw;
     std::array<Idx, kLanes> idx;
-    int idxOn = -1, idxPos = -1, idxLevel = -1;
+    int idxOn = -1, idxPos = -1, idxLevel = -1, idxMode = -1, idxBlend = -1, idxAuto = -1;
+    DelayLine histIn;            // Verlauf des Eingangs
+    Smoother sMaster;
+    std::atomic<int> latencyNow { 0 };
+    static constexpr int kMaxLatency = 8192;
 
     std::array<Lane, kLanes> lanes;
     std::array<std::unique_ptr<NamBlock>, kLanes> owned;

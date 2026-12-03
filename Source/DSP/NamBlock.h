@@ -24,6 +24,7 @@ public:
     void saveExtra (juce::ValueTree&) const override;
     void loadExtra (const juce::ValueTree&) override;
     juce::String getStatusText() const override;
+    int getLatency() const override;                          // Laufzeit durch Resampling (Samples der Host-Rate)
     bool isResourceLoaded() const override { return model != nullptr; }
     juce::String getModelInfo() const { return modelInfo; }
     bool isFullRig() const { return fullRig; }                // Modell enthaelt schon eine Box (Full Rig, Cab-IR)

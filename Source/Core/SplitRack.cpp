@@ -18,7 +18,16 @@ ParamSpec mkB (const char* key, const char* name, bool def)
     return p;
 }
 
+ParamSpec mkC (const char* key, const char* name, const juce::StringArray& choices, int def)
+{
+    ParamSpec p;
+    p.key = key; p.name = juce::String::fromUTF8 (name); p.type = PType::Choice;
+    p.choices = choices; p.min = 0; p.max = (float) (choices.size() - 1); p.def = (float) def;
+    return p;
+}
+
 const char* kLaneLetters[] = { "A", "B", "C" };
+enum { kModeFree = 0, kModeParallel = 1, kModeSerial = 2 };
 }
 
 juce::String splitLaneName (int lane) { return kLaneLetters[juce::jlimit (0, 2, lane)]; }
@@ -34,6 +43,12 @@ const std::vector<SplitParamDef>& splitParamDefs()
         add ("sp_on", juce::String::fromUTF8 ("Split-Rack an"), mkB ("on", "Split-Rack", false));
         add ("sp_pos", juce::String::fromUTF8 ("Split-Rack Position"), mkF ("pos", "Position (Plätze davor)", 0.0f, 12.0f, 4.0f, "", 0, 0));
         add ("sp_level", juce::String::fromUTF8 ("Split-Rack Ausgang"), mkF ("level", "Ausgang", -24.0f, 12.0f, 0.0f, "dB"));
+        // Neu (Standard so gewaehlt, dass alte Presets genau gleich klingen)
+        add ("sp_mode", juce::String::fromUTF8 ("Split-Rack Modus"),
+             mkC ("mode", "Modus", [] { juce::StringArray c; c.add (juce::String::fromUTF8 ("Frei (Matrix)")); c.add ("Parallel");
+                                        c.add (juce::String::fromUTF8 ("Reihe A→B→C")); return c; }(), kModeFree));
+        add ("sp_blend", juce::String::fromUTF8 ("Split-Rack Blend A/B"), mkF ("blend", "Blend A ↔ B", -100.0f, 100.0f, 0.0f, "%", 0, 0));
+        add ("sp_auto", juce::String::fromUTF8 ("Split-Rack Auto-Pegel (Parallel)"), mkB ("auto", "Auto-Pegel", true));
 
         const auto& nam = BlockRegistry::get().info (BlockType::NamAmp).params;
         const auto& ir = BlockRegistry::get().info (BlockType::IrLoader).params;
@@ -72,6 +87,7 @@ SplitRack::SplitRack (juce::AudioProcessorValueTreeState& a) : apvts (a), defs (
     }
     auto find = [&] (const juce::String& id) { auto it = byId.find (id); return it == byId.end() ? -1 : it->second; };
     idxOn = find ("sp_on"); idxPos = find ("sp_pos"); idxLevel = find ("sp_level");
+    idxMode = find ("sp_mode"); idxBlend = find ("sp_blend"); idxAuto = find ("sp_auto");
     for (int l = 0; l < kLanes; ++l)
     {
         auto& d = idx[(size_t) l];
@@ -109,12 +125,27 @@ void SplitRack::prepare (double sampleRate, int mb)
     accL.assign ((size_t) mb, 0.0f);
     accR.assign ((size_t) mb, 0.0f);
     for (auto& m : laneMono) m.assign ((size_t) mb, 0.0f);
+    histIn.prepare (mb + kMaxLatency);
+    sMaster.prepare (sr, 20.0f, dbToGain (real (idxLevel)));
     for (int l = 0; l < kLanes; ++l)
     {
         auto& ln = lanes[(size_t) l];
         ln.x.assign ((size_t) mb, 0.0f);
         ln.oL.assign ((size_t) mb, 0.0f);
         ln.oR.assign ((size_t) mb, 0.0f);
+        ln.dry.assign ((size_t) mb, 0.0f);
+        ln.hist.prepare (mb + kMaxLatency);
+        ln.dryLine.prepare (mb + kMaxLatency);
+        ln.outL.prepare (mb + kMaxLatency);
+        ln.outR.prepare (mb + kMaxLatency);
+        // Glaettung: Pegel 20 ms, Ueberblendung Spur an/aus 15 ms, Modellwechsel 40 ms
+        ln.sIn.prepare (sr, 20.0f, 0.0f);
+        for (auto& sm : ln.sSend) sm.prepare (sr, 20.0f, 0.0f);
+        ln.sGL.prepare (sr, 20.0f, 0.0f);
+        ln.sGR.prepare (sr, 20.0f, 0.0f);
+        ln.sWet.prepare (sr, 15.0f, boolean (idx[(size_t) l].on) ? 1.0f : 0.0f);
+        ln.sFade.prepare (sr, 40.0f, 1.0f);
+        ln.lastNam = ln.nam.load();
         ln.ir.prepare (sr, mb);
         if (owned[(size_t) l]) owned[(size_t) l]->forcePrepare (sr, mb);
     }
@@ -200,70 +231,165 @@ void SplitRack::process (float* L, float* R, int n, bool& stereo, const BlockCon
     started.fetch_add (1);
 
     for (int i = 0; i < n; ++i) in0[(size_t) i] = stereo ? 0.5f * (L[i] + R[i]) : L[i];
+    for (int i = 0; i < n; ++i) histIn.push (in0[(size_t) i]);
 
-    // Sende-Matrix lesen
-    float fromIn[kLanes];
+    const int mode = juce::jlimit (0, 2, juce::roundToInt (real (idxMode)));
+
+    // ---------------------------------------------------------- Verdrahtung (Zielwerte) bestimmen
+    float fromIn[kLanes] {};
     float send[kLanes][kLanes] {};
-    bool laneOn[kLanes];
+    bool laneOn[kLanes], audible[kLanes];
     for (int l = 0; l < kLanes; ++l)
     {
         const auto& d = idx[(size_t) l];
         laneOn[l] = boolean (d.on);
-        fromIn[l] = real (d.fromIn) * 0.01f;
-        for (int j = 0; j < kLanes; ++j)
-            if (j != l) send[l][j] = real (d.from[(size_t) j]) * 0.01f;
+        audible[l] = boolean (d.oon);
     }
 
-    // Reihenfolge: keine Verbindung darf rueckwaerts laufen. Gibt es eine Schleife, werden rueckwaertige Verbindungen gekappt.
-    static const int perms[6][3] = { { 0, 1, 2 }, { 0, 2, 1 }, { 1, 0, 2 }, { 1, 2, 0 }, { 2, 0, 1 }, { 2, 1, 0 } };
-    int chosen = -1;
-    for (int p = 0; p < 6 && chosen < 0; ++p)
-    {
-        int pos[kLanes];
-        for (int k = 0; k < kLanes; ++k) pos[perms[p][k]] = k;
-        bool ok = true;
-        for (int l = 0; l < kLanes && ok; ++l)
-            for (int j = 0; j < kLanes; ++j)
-                if (j != l && send[l][j] > 0.001f && pos[j] > pos[l]) { ok = false; break; }
-        if (ok) chosen = p;
-    }
     int order[kLanes] = { 0, 1, 2 };
-    if (chosen >= 0) for (int k = 0; k < kLanes; ++k) order[k] = perms[chosen][k];
+    if (mode == kModeParallel)
+    {
+        // Alle eingeschalteten Spuren direkt vom Eingang; ausgeschaltete Spuren schweigen
+        for (int l = 0; l < kLanes; ++l)
+        {
+            fromIn[l] = laneOn[l] ? 1.0f : 0.0f;
+            audible[l] = audible[l] && laneOn[l];
+        }
+    }
+    else if (mode == kModeSerial)
+    {
+        // A -> B -> C, nur eingeschaltete Spuren; zu hoeren ist die letzte
+        int prev = -1;
+        for (int l = 0; l < kLanes; ++l)
+        {
+            audible[l] = false;
+            if (! laneOn[l]) continue;
+            if (prev < 0) fromIn[l] = 1.0f;
+            else send[l][prev] = 1.0f;
+            prev = l;
+        }
+        if (prev < 0) { fromIn[0] = 1.0f; prev = 0; }   // nichts an: Eingang unveraendert durchreichen
+        audible[prev] = true;
+    }
+    else
+    {
+        for (int l = 0; l < kLanes; ++l)
+        {
+            const auto& d = idx[(size_t) l];
+            fromIn[l] = real (d.fromIn) * 0.01f;
+            for (int j = 0; j < kLanes; ++j)
+                if (j != l) send[l][j] = real (d.from[(size_t) j]) * 0.01f;
+        }
+        // Reihenfolge: keine Verbindung darf rueckwaerts laufen. Gibt es eine Schleife, werden rueckwaertige Verbindungen gekappt.
+        static const int perms[6][3] = { { 0, 1, 2 }, { 0, 2, 1 }, { 1, 0, 2 }, { 1, 2, 0 }, { 2, 0, 1 }, { 2, 1, 0 } };
+        int chosen = -1;
+        for (int p = 0; p < 6 && chosen < 0; ++p)
+        {
+            int pos[kLanes];
+            for (int k = 0; k < kLanes; ++k) pos[perms[p][k]] = k;
+            bool ok = true;
+            for (int l = 0; l < kLanes && ok; ++l)
+                for (int j = 0; j < kLanes; ++j)
+                    if (j != l && send[l][j] > 0.001f && pos[j] > pos[l]) { ok = false; break; }
+            if (ok) chosen = p;
+        }
+        if (chosen >= 0) for (int k = 0; k < kLanes; ++k) order[k] = perms[chosen][k];
+    }
     int posOf[kLanes];
     for (int k = 0; k < kLanes; ++k) posOf[order[k]] = k;
+
+    // ---------------------------------------------------------- Mixer-Zielwerte (Blend, Auto-Pegel)
+    const float blend = clampf (real (idxBlend) * 0.01f, -1.0f, 1.0f);
+    const float halfPi = 1.5707963f;
+    float blendGain[kLanes] = { 1.0f, 1.0f, 1.0f };
+    if (mode != kModeSerial)
+    {
+        blendGain[0] = blend > 0.0f ? std::cos (blend * halfPi) : 1.0f;    // nach rechts: A leiser
+        blendGain[1] = blend < 0.0f ? std::cos (-blend * halfPi) : 1.0f;   // nach links: B leiser
+    }
+    float autoGain = 1.0f;
+    if (mode == kModeParallel && boolean (idxAuto))
+    {
+        int count = 0;
+        for (int l = 0; l < kLanes; ++l)
+            if (audible[l] && blendGain[l] > 0.01f) ++count;
+        if (count > 1) autoGain = 1.0f / std::sqrt ((float) count);
+    }
+
+    // ---------------------------------------------------------- Laufzeiten
+    int ownLat[kLanes];
+    for (int l = 0; l < kLanes; ++l)
+    {
+        auto* nb = lanes[(size_t) l].nam.load (std::memory_order_acquire);
+        ownLat[l] = nb != nullptr ? juce::jlimit (0, kMaxLatency / 4, nb->getLatency()) : 0;
+    }
+    int cum[kLanes] {};
 
     std::fill (accL.begin(), accL.begin() + n, 0.0f);
     std::fill (accR.begin(), accR.begin() + n, 0.0f);
 
+    // Erst alle Spuren rechnen (Ausgang zum Zeitpunkt cum[l]), dann ausgerichtet mischen
     for (int k = 0; k < kLanes; ++k)
     {
         const int l = order[k];
         auto& ln = lanes[(size_t) l];
         const auto& d = idx[(size_t) l];
 
+        // Ziele setzen
+        ln.sIn.set (fromIn[l]);
+        for (int j = 0; j < kLanes; ++j)
+            ln.sSend[(size_t) j].set ((j != l && posOf[j] < posOf[l]) ? send[l][j] : 0.0f);
+
+        // Eingangs-Ausrichtung: auf die spaeteste aktive Quelle warten
+        int D = 0;
+        for (int j = 0; j < kLanes; ++j)
+            if (j != l && posOf[j] < posOf[l] && (send[l][j] > 0.001f || ln.sSend[(size_t) j].current > 1.0e-4f))
+                D = std::max (D, cum[j]);
+        D = std::min (D, kMaxLatency / 2);
+        cum[l] = D + ownLat[l];
+
         // Eingang dieser Spur
         float* x = ln.x.data();
-        const float gi = fromIn[l];
-        for (int i = 0; i < n; ++i) x[i] = in0[(size_t) i] * gi;
+        {
+            const int dIn = D;
+            for (int i = 0; i < n; ++i) x[i] = histIn.readInt (n - i + dIn) * ln.sIn.next();
+        }
         for (int j = 0; j < kLanes; ++j)
         {
-            const float g = send[l][j];
-            if (j == l || g <= 0.001f || posOf[j] > posOf[l]) continue;
-            const float* src = laneMono[(size_t) j].data();
-            for (int i = 0; i < n; ++i) x[i] += src[i] * g;
+            if (j == l || posOf[j] > posOf[l]) continue;
+            auto& sm = ln.sSend[(size_t) j];
+            if (sm.target <= 0.0f && sm.current <= 1.0e-5f) { sm.current = 0.0f; continue; }
+            const int dj = juce::jlimit (0, kMaxLatency / 2, D - cum[j]);
+            const auto& h = lanes[(size_t) j].hist;
+            for (int i = 0; i < n; ++i) x[i] += h.readInt (n - i + dj) * sm.next();
         }
+
+        // Bypass-Weg mit gleicher Laufzeit wie das Modell (Spur an/aus aendert die Laufzeit nicht)
+        float* dry = ln.dry.data();
+        for (int i = 0; i < n; ++i) ln.dryLine.push (x[i]);
+        for (int i = 0; i < n; ++i) dry[i] = ln.dryLine.readInt (n - i + ownLat[l]);
 
         float* oL = ln.oL.data();
         float* oR = ln.oR.data();
-        if (laneOn[l])
+        ln.sWet.set (laneOn[l] ? 1.0f : 0.0f);
+        const bool needWet = laneOn[l] || ln.sWet.current > 1.0e-4f;
+
+        auto* nb = ln.nam.load (std::memory_order_acquire);
+        if (nb != ln.lastNam) { ln.lastNam = nb; ln.sFade.snap (0.0f); ln.sFade.set (1.0f); }   // neues Modell: weich einblenden
+
+        if (needWet)
         {
-            if (auto* nb = ln.nam.load (std::memory_order_acquire))
+            if (nb != nullptr)
             {
                 float norm[kNamParams];
                 for (int p = 0; p < kNamParams; ++p)
                     norm[p] = d.nam[(size_t) p] >= 0 ? raw[(size_t) d.nam[(size_t) p]]->load (std::memory_order_relaxed) : 0.0f;
                 nb->update (norm, ctx);
                 nb->processMono (x, n);
+            }
+            else
+            {
+                std::copy (dry, dry + n, x);
             }
             if (boolean (d.irOn))
             {
@@ -276,11 +402,19 @@ void SplitRack::process (float* L, float* R, int n, bool& stereo, const BlockCon
                 std::copy (x, x + n, oL);
                 std::copy (x, x + n, oR);
             }
+            // Ueberblenden zwischen Bypass und Spur (an/aus) und Einblenden nach Modellwechsel
+            for (int i = 0; i < n; ++i)
+            {
+                const float w = ln.sWet.next() * ln.sFade.next();
+                oL[i] = dry[i] + (oL[i] - dry[i]) * w;
+                oR[i] = dry[i] + (oR[i] - dry[i]) * w;
+            }
         }
         else
         {
-            std::copy (x, x + n, oL);
-            std::copy (x, x + n, oR);
+            ln.sWet.current = 0.0f;
+            std::copy (dry, dry + n, oL);
+            std::copy (dry, dry + n, oR);
         }
 
         float* m = laneMono[(size_t) l].data();
@@ -289,29 +423,51 @@ void SplitRack::process (float* L, float* R, int n, bool& stereo, const BlockCon
         {
             m[i] = 0.5f * (oL[i] + oR[i]);
             pk = std::max (pk, std::abs (m[i]));
+            ln.hist.push (m[i]);
         }
         ln.level.store (std::max (ln.level.load() * 0.92f, pk));
+    }
 
-        // In den Mixer
-        if (boolean (d.oon))
+    // ---------------------------------------------------------- Ausgerichtet mischen
+    int maxCum = 0;
+    for (int l = 0; l < kLanes; ++l)
+        if (audible[l]) maxCum = std::max (maxCum, cum[l]);
+    latencyNow.store (maxCum);
+
+    for (int l = 0; l < kLanes; ++l)
+    {
+        auto& ln = lanes[(size_t) l];
+        const auto& d = idx[(size_t) l];
+        const float lvl = real (d.olvl);
+        float g = audible[l] && lvl > -59.5f ? dbToGain (lvl) : 0.0f;
+        g *= (boolean (d.ophase) ? -1.0f : 1.0f) * blendGain[l] * autoGain;
+        const float p = clampf (real (d.opan) * 0.01f, -1.0f, 1.0f);
+        ln.sGL.set (g * (p > 0.0f ? 1.0f - p : 1.0f));     // Balance: die abgewandte Seite wird leiser
+        ln.sGR.set (g * (p < 0.0f ? 1.0f + p : 1.0f));
+
+        const float* oL = ln.oL.data();
+        const float* oR = ln.oR.data();
+        for (int i = 0; i < n; ++i) { ln.outL.push (oL[i]); ln.outR.push (oR[i]); }
+        const int dl = juce::jlimit (0, kMaxLatency / 2, maxCum - cum[l]);
+        if (std::abs (ln.sGL.target) + std::abs (ln.sGR.target) <= 0.0f
+            && std::abs (ln.sGL.current) + std::abs (ln.sGR.current) < 1.0e-6f)
         {
-            const float g = dbToGain (real (d.olvl)) * (boolean (d.ophase) ? -1.0f : 1.0f) * (real (d.olvl) <= -59.5f ? 0.0f : 1.0f);
-            const float p = clampf (real (d.opan) * 0.01f, -1.0f, 1.0f);
-            const float gl = p > 0.0f ? 1.0f - p : 1.0f;     // Balance: die abgewandte Seite wird leiser
-            const float gr = p < 0.0f ? 1.0f + p : 1.0f;
-            for (int i = 0; i < n; ++i)
-            {
-                accL[(size_t) i] += oL[i] * g * gl;
-                accR[(size_t) i] += oR[i] * g * gr;
-            }
+            ln.sGL.current = ln.sGR.current = 0.0f;
+            continue;
+        }
+        for (int i = 0; i < n; ++i)
+        {
+            accL[(size_t) i] += ln.outL.readInt (n - i + dl) * ln.sGL.next();
+            accR[(size_t) i] += ln.outR.readInt (n - i + dl) * ln.sGR.next();
         }
     }
 
-    const float master = dbToGain (real (idxLevel));
+    sMaster.set (dbToGain (real (idxLevel)));
     for (int i = 0; i < n; ++i)
     {
-        L[i] = accL[(size_t) i] * master;
-        R[i] = accR[(size_t) i] * master;
+        const float gm = sMaster.next();
+        L[i] = accL[(size_t) i] * gm;
+        R[i] = accR[(size_t) i] * gm;
     }
     stereo = true;
     finished.fetch_add (1);
