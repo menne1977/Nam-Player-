@@ -242,3 +242,16 @@ Für Klang und Spielgefühl (läuft automatisch):
 - „Spur an/aus“ und das Laden eines neuen NAM-Modells werden weich überblendet statt hart geschaltet.
 - **Laufzeit-Ausgleich:** Braucht ein Modell Resampling (andere Abtastrate als das Interface), ist es ein paar Samples später dran. Die anderen Spuren werden passend verzögert, damit parallele Amps nicht hohl oder phasig klingen. Ohne Resampling gibt es keine zusätzliche Latenz.
 - Alte Presets klingen genau wie vorher (Standard: Modus „Frei“, Blend Mitte).
+
+## VST-Erweiterung (zusätzliche Effekte)
+Block „Externes Plugin (VST3/AU)“ einsetzen → „Plugin laden …“ → „Plugins suchen / verwalten …“.
+Dort „Options… → Scan for new or updated VST3 plug-ins“ wählen. Die gefundenen Effekte stehen danach,
+nach Hersteller sortiert, im Menü „Plugin laden …“ und lassen sich mit < > durchschalten.
+Die Liste wird in `plugins.xml` im NAM-Player-Ordner gespeichert. Stürzt ein Plugin beim Suchen ab,
+wird es beim nächsten Suchen übersprungen.
+
+## Downloads
+GitHub → Actions → letzter Lauf → Artifacts:
+- `NAM-Player-Windows-Standalone` / `NAM-Player-macOS-Standalone` – nur das eigenständige Programm
+- `NAM-Player-Windows-VST3` / `NAM-Player-macOS-VST3` – nur das Plugin für die DAW
+- `…-Komplett` – beides

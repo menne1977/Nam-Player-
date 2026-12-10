@@ -53,10 +53,26 @@ jobs:
           Copy-Item "Scripts/install_windows.bat" out/
           Copy-Item "LIESMICH.md" out/
           if ($env:ASIO_DIR) { "ASIO: aktiviert" | Out-File out/build-info.txt } else { "ASIO: nicht enthalten (WASAPI nutzen)" | Out-File out/build-info.txt }
+          New-Item -ItemType Directory -Force standalone, vst3 | Out-Null
+          Copy-Item "out/NAM Player.exe", "out/LIESMICH.md", "out/build-info.txt" standalone/
+          Copy-Item -Recurse "out/NAM Player.vst3" vst3/
+          Copy-Item "out/install_windows.bat", "out/LIESMICH.md" vst3/
 
       - uses: actions/upload-artifact@v4
         with:
-          name: NAM-Player-Windows
+          name: NAM-Player-Windows-Standalone
+          path: standalone
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NAM-Player-Windows-VST3
+          path: vst3
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NAM-Player-Windows-Komplett
           path: out
           if-no-files-found: error
 
@@ -83,10 +99,29 @@ jobs:
           ditto "$APP" "out/NAM Player.app"
           cp Scripts/install_macos.sh out/
           cp LIESMICH.md out/
-          cd out && ditto -c -k --keepParent . ../NAM-Player-macOS.zip
+          mkdir -p standalone vst3
+          ditto "out/NAM Player.app" "standalone/NAM Player.app"
+          cp LIESMICH.md standalone/
+          ditto "out/NAM Player.vst3" "vst3/NAM Player.vst3"
+          cp Scripts/install_macos.sh LIESMICH.md vst3/
+          (cd standalone && ditto -c -k --keepParent . ../NAM-Player-macOS-Standalone.zip)
+          (cd vst3 && ditto -c -k --keepParent . ../NAM-Player-macOS-VST3.zip)
+          cd out && ditto -c -k --keepParent . ../NAM-Player-macOS-Komplett.zip
 
       - uses: actions/upload-artifact@v4
         with:
-          name: NAM-Player-macOS
-          path: NAM-Player-macOS.zip
+          name: NAM-Player-macOS-Standalone
+          path: NAM-Player-macOS-Standalone.zip
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NAM-Player-macOS-VST3
+          path: NAM-Player-macOS-VST3.zip
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NAM-Player-macOS-Komplett
+          path: NAM-Player-macOS-Komplett.zip
           if-no-files-found: error

@@ -21,6 +21,7 @@ public:
     void showEditor();
     void closeEditor();
     bool hasPlugin() const { return instance != nullptr; }
+    const juce::PluginDescription& getDescription() const { return description; }
     juce::String getPluginName() const { return instance ? instance->getName() : juce::String(); }
 
     void saveExtra (juce::ValueTree&) const override;

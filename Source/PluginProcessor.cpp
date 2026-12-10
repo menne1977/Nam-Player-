@@ -81,6 +81,7 @@ TitanProcessor::TitanProcessor()
     formatManager.addFormat (new juce::AudioUnitPluginFormat());
 #endif
     factoryCtx.formatManager = &formatManager;
+    if (auto xml = juce::parseXML (getPluginListFile())) knownPlugins.recreateFromXml (*xml);
 
     for (int s = 0; s < kNumSlots; ++s)
     {
@@ -524,6 +525,35 @@ bool TitanProcessor::loadSlotIr (int slot, int box, const juce::File& f, juce::S
 void TitanProcessor::clearSlotIr (int slot, int box)
 {
     if (auto* ib = dynamic_cast<IrLoaderBlock*> (chain.getBlock (slot))) { ib->getBank().clearIR (box); presetDirty = true; sendChangeMessage(); }
+}
+
+juce::File TitanProcessor::getPluginListFile() const { return presets.getUserFolder().getChildFile ("plugins.xml"); }
+
+void TitanProcessor::saveKnownPlugins()
+{
+    if (auto xml = knownPlugins.createXml()) xml->writeTo (getPluginListFile());
+}
+
+juce::Array<juce::PluginDescription> TitanProcessor::getEffectPlugins() const
+{
+    juce::Array<juce::PluginDescription> out;
+    for (const auto& d : knownPlugins.getTypes())
+        if (! d.isInstrument && d.name != JucePlugin_Name) out.add (d);
+    std::sort (out.begin(), out.end(), [] (const juce::PluginDescription& a, const juce::PluginDescription& b)
+               { return a.name.compareIgnoreCase (b.name) < 0; });
+    return out;
+}
+
+bool TitanProcessor::loadSlotPlugin (int slot, const juce::PluginDescription& d, juce::String& error)
+{
+    if (slotTypes[(size_t) slot] != BlockType::Plugin) { error = "Kein Plugin-Block"; return false; }
+    auto pb = std::make_unique<PluginHostBlock> (&formatManager);
+    if (chain.isPrepared()) pb->prepareIfNeeded (chain.getSampleRate(), chain.getMaxBlock());
+    if (! pb->loadFromDescription (d, error)) return false;
+    chain.setBlock (slot, std::move (pb));
+    presetDirty = true;
+    sendChangeMessage();
+    return true;
 }
 
 void TitanProcessor::setSlotOn (int slot, bool on)

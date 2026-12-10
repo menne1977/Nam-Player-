@@ -105,6 +105,12 @@ public:
     juce::String getAudioDiagnostics() const;
 
     juce::AudioPluginFormatManager& getFormatManager() { return formatManager; }
+    // VST-Erweiterung: Liste der gefundenen Plugins (wird in plugins.xml im Benutzerordner gespeichert)
+    juce::KnownPluginList& getKnownPlugins() { return knownPlugins; }
+    juce::File getPluginListFile() const;
+    void saveKnownPlugins();
+    juce::Array<juce::PluginDescription> getEffectPlugins() const;   // nur Effekte, alphabetisch
+    bool loadSlotPlugin (int slot, const juce::PluginDescription& d, juce::String& error);
     juce::RangedAudioParameter* globalParam (const juce::String& id) const { return apvts.getParameter (id); }
 
     // ---------------------------------------------------------------- Metronom / Testton / Pegel
@@ -170,6 +176,7 @@ private:
     std::atomic<float>* tunerMuteP = nullptr;
 
     juce::AudioPluginFormatManager formatManager;
+    juce::KnownPluginList knownPlugins;
     BlockFactoryContext factoryCtx;
     MidiMapper midiMapper;
     BackingPlayer backing;

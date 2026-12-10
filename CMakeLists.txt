@@ -101,6 +101,7 @@ set(DTM_SOURCES
     Source/DSP/IrBank.cpp
     Source/Core/SplitRack.cpp
     Source/UI/SplitPanel.cpp
+    Source/UI/PluginManagerWindow.cpp
     Source/DSP/StudioBlocks.cpp
     Source/DSP/DriveBlocks.cpp
     Source/DSP/PedalBlocks.cpp

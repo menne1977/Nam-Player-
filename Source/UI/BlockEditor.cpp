@@ -1,6 +1,7 @@
 #include "BlockEditor.h"
 #include "ChainView.h"
 #include "FileStep.h"
+#include "PluginManagerWindow.h"
 #include "../DSP/MatchEqBlock.h"
 #include "../DSP/IrBank.h"
 #include "../DSP/DriveBlocks.h"
@@ -414,6 +415,22 @@ void BlockEditor::stepIR (int dir)
         if (onChanged) onChanged();
         return;
     }
+    if (t0 == BlockType::Plugin)
+    {
+        const auto fx = proc.getEffectPlugins();
+        if (fx.isEmpty()) { status.setText (juce::String::fromUTF8 ("Noch keine Plugins gefunden – „Plugin laden“ → „Plugins suchen“"), juce::dontSendNotification); return; }
+        int cur = -1;
+        if (auto* pb = dynamic_cast<PluginHostBlock*> (proc.getSlotBlock (slot)))
+            if (pb->hasPlugin())
+                for (int i = 0; i < fx.size(); ++i)
+                    if (fx[i].isDuplicateOf (pb->getDescription())) { cur = i; break; }
+        const int next = cur < 0 ? (dir > 0 ? 0 : fx.size() - 1) : (cur + dir + fx.size()) % fx.size();
+        juce::String err;
+        if (! proc.loadSlotPlugin (slot, fx[next], err)) { status.setText ("Fehler: " + err, juce::dontSendNotification); return; }
+        rebuild (true);
+        if (onChanged) onChanged();
+        return;
+    }
     if (t0 == BlockType::IrLoader)
     {
         auto* ib = dynamic_cast<IrLoaderBlock*> (proc.getSlotBlock (slot));
@@ -461,6 +478,34 @@ void BlockEditor::stepIR (int dir)
 void BlockEditor::loadFile()
 {
     const auto t = proc.getSlotType (slot);
+    if (t == BlockType::Plugin && ! pluginFileMode)
+    {
+        const auto fx = proc.getEffectPlugins();
+        juce::PopupMenu m;
+        std::map<juce::String, juce::PopupMenu> byMaker;
+        for (int i = 0; i < fx.size(); ++i)
+        {
+            const auto maker = fx[i].manufacturerName.isNotEmpty() ? fx[i].manufacturerName : juce::String ("Sonstige");
+            byMaker[maker].addItem (1000 + i, fx[i].name + "  (" + fx[i].pluginFormatName + ")");
+        }
+        m.addSectionHeader ("Gefundene Effekt-Plugins (" + juce::String (fx.size()) + ")");
+        if (fx.isEmpty()) m.addItem (-1, juce::String::fromUTF8 ("(noch keine – erst „Plugins suchen“)"), false);
+        for (auto& [maker, sub] : byMaker) m.addSubMenu (maker, sub);
+        m.addSeparator();
+        m.addItem (1, juce::String::fromUTF8 ("Plugins suchen / verwalten …"));
+        m.addItem (2, juce::String::fromUTF8 ("Plugin-Datei direkt wählen …"));
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&loadButton).withMinimumWidth (260), [this, fx] (int r)
+        {
+            if (r == 1) { PluginManagerWindow::show (proc); return; }
+            if (r == 2) { pluginFileMode = true; loadFile(); pluginFileMode = false; return; }
+            if (r < 1000 || r - 1000 >= fx.size()) return;
+            juce::String err;
+            if (! proc.loadSlotPlugin (slot, fx[r - 1000], err)) status.setText ("Fehler: " + err, juce::dontSendNotification);
+            rebuild (true);
+            if (onChanged) onChanged();
+        });
+        return;
+    }
     if (t == BlockType::IrLoader)
     {
         juce::PopupMenu m;
@@ -599,7 +644,7 @@ void BlockEditor::rebuild (bool force)
     const auto& info = BlockRegistry::get().info (t);
     loadButton.setVisible (! empty && info.hasFile);
     const bool isNam = t == BlockType::NamPedal || t == BlockType::NamAmp || t == BlockType::NamCab;
-    const bool isAw = t == BlockType::Airwindows, isIr = t == BlockType::IrLoader;
+    const bool isAw = t == BlockType::Airwindows || t == BlockType::Plugin, isIr = t == BlockType::IrLoader;
     irPrev.setVisible (isNam || isAw || isIr);
     irNext.setVisible (isNam || isAw || isIr);
     irPrev.setTooltip (isAw ? juce::String::fromUTF8 ("Vorheriger Effekt") : isIr ? juce::String::fromUTF8 ("Vorherige IR aus demselben Ordner (für die zuletzt gewählte Box)") : juce::String::fromUTF8 ("Vorheriges NAM-Modell aus demselben Ordner"));
