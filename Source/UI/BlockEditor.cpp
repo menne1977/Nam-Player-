@@ -415,6 +415,44 @@ void BlockEditor::stepIR (int dir)
         if (onChanged) onChanged();
         return;
     }
+    const bool isNamType = t0 == BlockType::NamPedal || t0 == BlockType::NamAmp || t0 == BlockType::NamCab;
+    if (t0 != BlockType::None && t0 != BlockType::Plugin && t0 != BlockType::IrLoader && t0 != BlockType::Custom && ! isNamType)
+    {
+        // Alle anderen Effekte: durch die Auswahl derselben Kategorie blaettern (z. B. alle Hall-Effekte)
+        const auto& reg = BlockRegistry::get();
+        const auto cat = reg.info (t0).category;
+        const auto& vars = reg.variants();
+        std::vector<int> list;
+        for (int i = 0; i < (int) vars.size(); ++i)
+            if (vars[(size_t) i].type != BlockType::None && vars[(size_t) i].type != BlockType::Plugin && vars[(size_t) i].type != BlockType::Custom
+                && reg.info (vars[(size_t) i].type).category == cat)
+                list.push_back (i);
+        if (list.empty()) return;
+        int cur = -1;
+        const int stored = variantIdx[(size_t) slot];
+        for (int k = 0; k < (int) list.size(); ++k)
+            if (list[(size_t) k] == stored && vars[(size_t) stored].type == t0) { cur = k; break; }
+        if (cur < 0 && t0 == BlockType::Airwindows)
+            if (auto* ab = dynamic_cast<AirwindowsBlock*> (proc.getSlotBlock (slot)))
+                for (int k = 0; k < (int) list.size(); ++k)
+                {
+                    const auto& v = vars[(size_t) list[(size_t) k]];
+                    if (v.type == BlockType::Airwindows && v.values.count ("fx") && (int) v.values.at ("fx") == ab->getEffectIndex()) { cur = k; break; }
+                }
+        if (cur < 0)
+            for (int k = 0; k < (int) list.size(); ++k)
+                if (vars[(size_t) list[(size_t) k]].type == t0) { cur = k; break; }
+        const int n = (int) list.size();
+        const int next = cur < 0 ? 0 : (cur + dir + n) % n;
+        variantIdx[(size_t) slot] = list[(size_t) next];
+        const bool wasOn = proc.isSlotOn (slot);
+        proc.setSlotVariant (slot, vars[(size_t) list[(size_t) next]]);
+        if (! wasOn) proc.setSlotOn (slot, false);
+        status.setText (vars[(size_t) list[(size_t) next]].menuName.fromLastOccurrenceOf ("/", false, false), juce::dontSendNotification);
+        rebuild (true);
+        if (onChanged) onChanged();
+        return;
+    }
     if (t0 == BlockType::Plugin)
     {
         const auto fx = proc.getEffectPlugins();
@@ -644,9 +682,9 @@ void BlockEditor::rebuild (bool force)
     const auto& info = BlockRegistry::get().info (t);
     loadButton.setVisible (! empty && info.hasFile);
     const bool isNam = t == BlockType::NamPedal || t == BlockType::NamAmp || t == BlockType::NamCab;
-    const bool isAw = t == BlockType::Airwindows || t == BlockType::Plugin, isIr = t == BlockType::IrLoader;
-    irPrev.setVisible (isNam || isAw || isIr);
-    irNext.setVisible (isNam || isAw || isIr);
+    const bool isAw = t != BlockType::None && ! isNam && t != BlockType::IrLoader && t != BlockType::Custom, isIr = t == BlockType::IrLoader;
+    irPrev.setVisible (t != BlockType::None && (isNam || isAw || isIr));
+    irNext.setVisible (t != BlockType::None && (isNam || isAw || isIr));
     irPrev.setTooltip (isAw ? juce::String::fromUTF8 ("Vorheriger Effekt") : isIr ? juce::String::fromUTF8 ("Vorherige IR aus demselben Ordner (für die zuletzt gewählte Box)") : juce::String::fromUTF8 ("Vorheriges NAM-Modell aus demselben Ordner"));
     irNext.setTooltip (isAw ? juce::String::fromUTF8 ("Nächster Effekt") : isIr ? juce::String::fromUTF8 ("Nächste IR aus demselben Ordner (für die zuletzt gewählte Box)") : juce::String::fromUTF8 ("Nächstes NAM-Modell aus demselben Ordner"));
     windowButton.setVisible (t == BlockType::Plugin);

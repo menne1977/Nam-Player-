@@ -5,20 +5,24 @@ namespace dtm
 {
 namespace Theme
 {
-    const juce::Colour bg        { 0xff0f1114 };
-    const juce::Colour bgDeep    { 0xff0a0b0d };
-    const juce::Colour panel     { 0xff171a1f };
-    const juce::Colour panelHi   { 0xff1f242a };
-    const juce::Colour panelLo   { 0xff13161a };
-    const juce::Colour line      { 0xff2b3139 };
-    const juce::Colour lineHi    { 0xff3a424c };
-    const juce::Colour text      { 0xffe8ebef };
-    const juce::Colour textDim   { 0xff9aa3ad };
-    const juce::Colour textFaint { 0xff66707b };
-    const juce::Colour accent    { 0xffff8a3d };
-    const juce::Colour good      { 0xff4ade80 };
-    const juce::Colour warn      { 0xfffbbf24 };
-    const juce::Colour bad       { 0xffef4444 };
+    // Farben sind veraenderbar (Einstellung "Farben (RGB)"), siehe UiSettings::applyTheme()
+    inline juce::Colour bg        { 0xff0f1114 };
+    inline juce::Colour bgDeep    { 0xff0a0b0d };
+    inline juce::Colour panel     { 0xff171a1f };
+    inline juce::Colour panelHi   { 0xff1f242a };
+    inline juce::Colour panelLo   { 0xff13161a };
+    inline juce::Colour line      { 0xff2b3139 };
+    inline juce::Colour lineHi    { 0xff3a424c };
+    inline juce::Colour text      { 0xffe8ebef };
+    inline juce::Colour textDim   { 0xff9aa3ad };
+    inline juce::Colour textFaint { 0xff66707b };
+    inline juce::Colour accent    { 0xffff8a3d };
+    inline juce::Colour good      { 0xff4ade80 };
+    inline juce::Colour warn      { 0xfffbbf24 };
+    inline juce::Colour bad       { 0xffef4444 };
+    inline juce::Colour laneA     { 0xffff8a3d };
+    inline juce::Colour laneB     { 0xff4c9bef };
+    inline juce::Colour laneC     { 0xff5ccf72 };
 }
 
 namespace Fonts
@@ -33,6 +37,7 @@ class TitanLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
     TitanLookAndFeel();
+    void applyColours();   // nach einer Farbaenderung erneut aufrufen
 
     juce::Typeface::Ptr getTypefaceForFont (const juce::Font&) override;
 

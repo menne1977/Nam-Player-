@@ -6,6 +6,7 @@
 #include "UI/ChainView.h"
 #include "UI/BlockEditor.h"
 #include "UI/SplitPanel.h"
+#include "UI/SplashScreen.h"
 #include "UI/HeaderBar.h"
 #include "UI/Overlays.h"
 #include "UI/BackingWindow.h"
@@ -46,7 +47,12 @@ private:
     HeaderBar header;
     ChainView chain;
     BlockEditor blockEditor;
-    SplitPanel splitPanel;
+    SplitView splitPanel;
+    juce::TextButton viewButton { juce::String::fromUTF8 ("ANSICHT  ·  FARBEN  ▾") };
+    NamSplash splash;
+    void showViewMenu();
+    void applyScale (double s);
+    void refreshColours();
     juce::TextButton tabBlock { "BLOCK-EDITOR" }, tabSplit { "SPLIT-RACK  (3x NAM)" };
     void showTab (int tab);
     int currentTab = 0;

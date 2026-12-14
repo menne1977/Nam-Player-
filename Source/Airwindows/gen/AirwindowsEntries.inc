@@ -38,7 +38,6 @@
     { "Distance", "Hall & Raum", 2, &aw_make_Distance },
     { "Distance2", "Hall & Raum", 3, &aw_make_Distance2 },
     { "Distance3", "Hall & Raum", 3, &aw_make_Distance3 },
-    { "BrightAmbience3", "Hall & Raum", 4, &aw_make_BrightAmbience3 },
     { "Dattorro", "Hall & Raum", 3, &aw_make_Dattorro },
     { "Cojones", "Hall & Raum", 5, &aw_make_Cojones },
     { "Drive", "Sättigung & Zerre", 4, &aw_make_Drive },

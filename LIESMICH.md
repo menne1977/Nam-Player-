@@ -255,3 +255,11 @@ GitHub → Actions → letzter Lauf → Artifacts:
 - `NAM-Player-Windows-Standalone` / `NAM-Player-macOS-Standalone` – nur das eigenständige Programm
 - `NAM-Player-Windows-VST3` / `NAM-Player-macOS-VST3` – nur das Plugin für die DAW
 - `…-Komplett` – beides
+
+## Neu: Steckfeld, Pegel, Ansicht, Farben, Startbild
+- **Split-Rack → Steckfeld:** Kabel mit der Maus von einer rechten Buchse (Eingang oder NAM-Ausgang) auf ein NAM-Modul oder den Ausgang ziehen.
+  Kabel anklicken = Menge/Pegel ändern oder abziehen. Modul anklicken = an/aus, NAM laden, Clip zurücksetzen. „Vorlagen ▾“ = fertige Verkabelungen.
+- **Pegelanzeigen:** jedes NAM zeigt EIN (vor dem Modell), NAM (nach dem Modell) und AUS (nach Box und Mixer), dazu Eingang und Ausgang gesamt. Rot = über 0 dB.
+- **Ansicht · Farben ▾** (rechts über dem Editor): Größe Voll / 125 % / 100 % / 85 % / 75 % / Halb, Farben per RGB, Startbild an/aus oder eigenes Bild.
+- **< >** schaltet jetzt bei allen Effekten durch die Auswahl derselben Art.
+- Airwindows-Hall und -Delay starten jetzt mit 30 % Effektanteil statt 100 % (klang vorher wie Verzögerung).

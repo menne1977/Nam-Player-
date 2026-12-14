@@ -232,6 +232,7 @@ void SplitRack::process (float* L, float* R, int n, bool& stereo, const BlockCon
 
     for (int i = 0; i < n; ++i) in0[(size_t) i] = stereo ? 0.5f * (L[i] + R[i]) : L[i];
     for (int i = 0; i < n; ++i) histIn.push (in0[(size_t) i]);
+    pushPeak (masterPk[0], peakOf (in0.data(), n));
 
     const int mode = juce::jlimit (0, 2, juce::roundToInt (real (idxMode)));
 
@@ -364,6 +365,8 @@ void SplitRack::process (float* L, float* R, int n, bool& stereo, const BlockCon
             for (int i = 0; i < n; ++i) x[i] += h.readInt (n - i + dj) * sm.next();
         }
 
+        if (laneOn[l]) pushPeak (ln.pk[0], peakOf (x, n));
+
         // Bypass-Weg mit gleicher Laufzeit wie das Modell (Spur an/aus aendert die Laufzeit nicht)
         float* dry = ln.dry.data();
         for (int i = 0; i < n; ++i) ln.dryLine.push (x[i]);
@@ -387,6 +390,7 @@ void SplitRack::process (float* L, float* R, int n, bool& stereo, const BlockCon
                 nb->update (norm, ctx);
                 nb->processMono (x, n);
             }
+            if (laneOn[l]) pushPeak (ln.pk[1], peakOf (x, n));
             else
             {
                 std::copy (dry, dry + n, x);
@@ -455,11 +459,16 @@ void SplitRack::process (float* L, float* R, int n, bool& stereo, const BlockCon
             ln.sGL.current = ln.sGR.current = 0.0f;
             continue;
         }
+        float opk = 0.0f;
         for (int i = 0; i < n; ++i)
         {
-            accL[(size_t) i] += ln.outL.readInt (n - i + dl) * ln.sGL.next();
-            accR[(size_t) i] += ln.outR.readInt (n - i + dl) * ln.sGR.next();
+            const float a = ln.outL.readInt (n - i + dl) * ln.sGL.next();
+            const float b = ln.outR.readInt (n - i + dl) * ln.sGR.next();
+            accL[(size_t) i] += a;
+            accR[(size_t) i] += b;
+            opk = std::max (opk, std::max (std::abs (a), std::abs (b)));
         }
+        pushPeak (ln.pk[2], opk);
     }
 
     sMaster.set (dbToGain (real (idxLevel)));
@@ -469,6 +478,7 @@ void SplitRack::process (float* L, float* R, int n, bool& stereo, const BlockCon
         L[i] = accL[(size_t) i] * gm;
         R[i] = accR[(size_t) i] * gm;
     }
+    pushPeak (masterPk[1], std::max (peakOf (L, n), peakOf (R, n)));
     stereo = true;
     finished.fetch_add (1);
 }

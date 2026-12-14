@@ -102,6 +102,10 @@ set(DTM_SOURCES
     Source/Core/SplitRack.cpp
     Source/UI/SplitPanel.cpp
     Source/UI/PluginManagerWindow.cpp
+    Source/UI/SplitPatchBay.cpp
+    Source/UI/UiSettings.cpp
+    Source/UI/ColourWindow.cpp
+    Source/UI/SplashScreen.cpp
     Source/DSP/StudioBlocks.cpp
     Source/DSP/DriveBlocks.cpp
     Source/DSP/PedalBlocks.cpp
@@ -246,4 +250,14 @@ target_link_libraries(NamPlayer
 if(MSVC)
     # /utf-8: Quelltexte (Umlaute) korrekt einlesen
     target_compile_options(NamPlayer PRIVATE /bigobj /utf-8)
+endif()
+
+# Nur Entwicklung (Linux): Bildschirmfotos der Oberflaeche
+option(DTM_BUILD_SHOT "Entwicklungs-Werkzeug fuer Bildschirmfotos" OFF)
+if(DTM_BUILD_SHOT)
+    add_executable(NamShot Tools/shot.cpp)
+    target_link_libraries(NamShot PRIVATE NamPlayer NamPlayerData)
+    target_include_directories(NamShot PRIVATE $<TARGET_PROPERTY:NamPlayer,INCLUDE_DIRECTORIES>)
+    target_compile_definitions(NamShot PRIVATE $<TARGET_PROPERTY:NamPlayer,COMPILE_DEFINITIONS>)
+    target_compile_features(NamShot PRIVATE cxx_std_17)
 endif()

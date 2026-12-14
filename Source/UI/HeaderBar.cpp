@@ -204,13 +204,13 @@ void HeaderBar::paint (juce::Graphics& g)
     auto logo = Rectangle<float> (16, 0, 190, r.getHeight());
     g.setFont (Fonts::title (30.0f));
     g.setColour (Theme::text);
-    g.drawText ("DTM", logo, Justification::centredLeft);
-    const float w = GlyphArrangement::getStringWidth (Fonts::title (30.0f), "DTM ");
+    g.drawText ("NAM", logo, Justification::centredLeft);
+    const float w = GlyphArrangement::getStringWidth (Fonts::title (30.0f), "NAM ");
     g.setColour (Theme::accent);
-    g.drawText ("TITAN", logo.withTrimmedLeft (w), Justification::centredLeft);
+    g.drawText ("PLAYER", logo.withTrimmedLeft (w), Justification::centredLeft);
     g.setFont (Fonts::label (11.0f));
     g.setColour (Theme::textFaint);
-    g.drawText ("NAM  ·  SPLIT  ·  IR", logo.withTrimmedLeft (2).withTrimmedTop (r.getHeight() - 16), Justification::topLeft);
+    g.drawText (juce::String::fromUTF8 ("SPLIT  ·  IR  ·  EFFEKTE"), logo.withTrimmedLeft (2).withTrimmedTop (r.getHeight() - 16), Justification::topLeft);
 
     // Beschriftung IN/OUT
     g.setFont (Fonts::label (12.0f));

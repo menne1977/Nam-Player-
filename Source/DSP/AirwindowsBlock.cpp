@@ -52,6 +52,19 @@ bool AirwindowsBlock::setEffect (int index)
         names.push_back (juce::String (buf).trim().isEmpty() ? "Regler " + juce::String (i + 1) : juce::String (buf));
         defaults.push_back (p->getParameter (i));
     }
+    // Hall und Delay stehen bei Airwindows ab Werk oft auf 100 % nass: dann fehlt das trockene Signal
+    // und der Ton kommt erst nach der Vorverzoegerung des Halls -> wirkt wie Latenz. Darum hier 30 % nass.
+    const juce::String grp (list[(size_t) index].group);
+    if (grp.startsWith ("Hall") || grp == "Delay")
+        for (int i = 0; i < nParams; ++i)
+        {
+            const auto nm = names[(size_t) i].toLowerCase();
+            if ((nm.contains ("dry/wet") || nm.startsWith ("wet")) && defaults[(size_t) i] > 0.5f)
+            {
+                defaults[(size_t) i] = 0.3f;
+                p->setParameter (i, 0.3f);
+            }
+        }
     fx = std::move (p);
     fxIndex = index;
     firstUpdate = true;

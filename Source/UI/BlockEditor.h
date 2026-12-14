@@ -73,6 +73,7 @@ private:
     void timerCallback() override;
     void loadFile();
     bool pluginFileMode = false;
+    std::array<int, kNumSlots> variantIdx { [] { std::array<int, kNumSlots> a {}; a.fill (-1); return a; }() };
     int irBox = 0;           // IR-Loader-Block: Box, auf die Laden/Vor/Zurueck wirken
     void stepIR (int dir);   // Cab: naechste/vorherige IR aus dem Ordner "IRs"
     void showTypeMenu();

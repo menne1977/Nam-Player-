@@ -1,4 +1,6 @@
 #include "PluginEditor.h"
+#include "UI/UiSettings.h"
+#include "UI/ColourWindow.h"
 
 namespace dtm
 {
@@ -19,6 +21,9 @@ TitanEditor::TitanEditor (TitanProcessor& p)
     for (auto* b : { &tabBlock, &tabSplit }) { b->setClickingTogglesState (false); b->getProperties().set ("accent", (juce::int64) Theme::accent.getARGB()); }
     tabBlock.onClick = [this] { showTab (0); };
     tabSplit.onClick = [this] { showTab (1); };
+    root.addAndMakeVisible (viewButton);
+    viewButton.setTooltip (juce::String::fromUTF8 ("Fenstergröße (Voll, Halb …), Farben und Startbild"));
+    viewButton.onClick = [this] { showViewMenu(); };
     root.addChildComponent (tunerOverlay);
     root.addChildComponent (midiOverlay);
     root.addChildComponent (metronomeOverlay);
@@ -72,10 +77,18 @@ TitanEditor::TitanEditor (TitanProcessor& p)
 
     proc.addChangeListener (this);
     setResizable (true, true);
-    setResizeLimits (960, 600, 2560, 1600);
+    setResizeLimits (designW / 2 - 40, designH / 2 - 30, designW * 5 / 2, designH * 5 / 2);
     getConstrainer()->setFixedAspectRatio ((double) designW / designH);
-    setSize (designW, designH);
+    {
+        const double sc = UiSettings::getScale();
+        setSize (juce::roundToInt (designW * sc), juce::roundToInt (designH * sc));
+    }
     startTimerHz (30);
+
+    // Startbild (einmal pro Programmstart, abschaltbar)
+    root.addChildComponent (splash);
+    if (UiSettings::splashEnabled() && ! NamSplash::shownThisSession)
+        splash.start();
 }
 
 TitanEditor::~TitanEditor()
@@ -87,6 +100,90 @@ TitanEditor::~TitanEditor()
     if (&juce::LookAndFeel::getDefaultLookAndFeel() == &lnf.get())
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     setLookAndFeel (nullptr);
+}
+
+void TitanEditor::applyScale (double sc)
+{
+    sc = juce::jlimit (0.4, 2.5, sc);
+    UiSettings::setScale (sc);
+    setSize (juce::roundToInt (designW * sc), juce::roundToInt (designH * sc));
+}
+
+void TitanEditor::refreshColours()
+{
+    lnf->applyColours();
+    sendLookAndFeelChange();
+    root.sendLookAndFeelChange();
+    repaint();
+    root.repaint();
+}
+
+void TitanEditor::showViewMenu()
+{
+    juce::PopupMenu size;
+    const double cur = (double) getWidth() / designW;
+    auto add = [&] (int id, const juce::String& name, double sc) { size.addItem (id, name, true, std::abs (cur - sc) < 0.02); };
+    size.addItem (1, juce::String::fromUTF8 ("Voll (Bildschirm ausfüllen)"));
+    add (2, juce::String::fromUTF8 ("Groß (125 %)"), 1.25);
+    add (3, juce::String::fromUTF8 ("Normal (100 %)"), 1.0);
+    add (4, juce::String::fromUTF8 ("Mittel (85 %)"), 0.85);
+    add (5, juce::String::fromUTF8 ("Klein (75 %)"), 0.75);
+    add (6, juce::String::fromUTF8 ("Halb (50 %)"), 0.5);
+
+    juce::PopupMenu m;
+    m.addSectionHeader ("Fenster");
+    m.addSubMenu (juce::String::fromUTF8 ("Größe"), size);
+    m.addSeparator();
+    m.addSectionHeader ("Farben");
+    m.addItem (10, juce::String::fromUTF8 ("Farben einstellen (RGB) …"));
+    m.addItem (11, juce::String::fromUTF8 ("Farben zurücksetzen"));
+    m.addSeparator();
+    m.addSectionHeader ("Startbild");
+    m.addItem (20, juce::String::fromUTF8 ("Startbild beim Start zeigen"), true, UiSettings::splashEnabled());
+    m.addItem (21, juce::String::fromUTF8 ("Eigenes Startbild wählen (PNG/JPG) …"));
+    m.addItem (22, juce::String::fromUTF8 ("Eingebautes NAM-Player-Startbild nehmen"), UiSettings::splashImageFile() != juce::File());
+    m.addItem (23, juce::String::fromUTF8 ("Startbild jetzt ansehen"));
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&viewButton), [this] (int r)
+    {
+        switch (r)
+        {
+            case 1:
+            {
+                const auto* d = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds());
+                if (d == nullptr) d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
+                if (d == nullptr) break;
+                const auto area = d->userArea;
+                applyScale (juce::jmin ((area.getWidth() - 16) / (double) designW, (area.getHeight() - 60) / (double) designH));
+                if (auto* top = getTopLevelComponent(); top != nullptr && top != this)
+                    top->setTopLeftPosition (area.getX() + 4, area.getY() + 4);
+                break;
+            }
+            case 2: applyScale (1.25); break;
+            case 3: applyScale (1.0); break;
+            case 4: applyScale (0.85); break;
+            case 5: applyScale (0.75); break;
+            case 6: applyScale (0.5); break;
+            case 10: ColourWindow::show ([safe = juce::Component::SafePointer<TitanEditor> (this)] { if (safe != nullptr) safe->refreshColours(); }); break;
+            case 11: UiSettings::resetColours(); refreshColours(); break;
+            case 20: UiSettings::setSplashEnabled (! UiSettings::splashEnabled()); break;
+            case 21:
+            {
+                auto fc = std::make_shared<juce::FileChooser> ("Startbild", juce::File::getSpecialLocation (juce::File::userPicturesDirectory), "*.png;*.jpg;*.jpeg");
+                fc->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [fc] (const juce::FileChooser& c)
+                {
+                    if (c.getResult().existsAsFile()) { UiSettings::setSplashImageFile (c.getResult()); UiSettings::setSplashEnabled (true); }
+                });
+                break;
+            }
+            case 22: UiSettings::setSplashImageFile ({}); break;
+            case 23:
+                splash.reloadImage();
+                splash.toFront (false);
+                splash.start();
+                break;
+            default: break;
+        }
+    });
 }
 
 void TitanEditor::showTab (int tab)
@@ -139,9 +236,13 @@ void TitanEditor::resized()
     auto tabs = r.removeFromTop (30);
     tabBlock.setBounds (tabs.removeFromLeft (170).reduced (2, 2));
     tabSplit.setBounds (tabs.removeFromLeft (230).reduced (2, 2));
+    viewButton.setBounds (tabs.removeFromRight (210).reduced (2, 2));
     blockEditor.setBounds (r);
     splitPanel.setBounds (r);
     for (auto* o : std::initializer_list<juce::Component*> { &tunerOverlay, &midiOverlay, &metronomeOverlay, &calibrationOverlay, &saveOverlay })
         o->setBounds (0, 0, designW, designH);
+    splash.setBounds (0, 0, designW, designH);
+    splash.toFront (false);
+    if (getWidth() > 0) UiSettings::setScale ((double) getWidth() / designW);
 }
 } // namespace dtm

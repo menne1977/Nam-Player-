@@ -60,6 +60,10 @@ public:
 
     // Eingangs-/Ausgangspegel je Spur fuer die Anzeige (Audio-Thread schreibt, UI liest)
     float getLaneLevel (int lane) const { return lanes[(size_t) lane].level.load(); }
+    // Spitzenpegel seit dem letzten Abholen (linear, 1.0 = 0 dBFS). Nur von EINER Anzeige abholen.
+    // stage: 0 = Eingang der Spur, 1 = nach dem NAM, 2 = Ausgang der Spur (nach IR und Mixer)
+    float takeLanePeak (int lane, int stage) { return lanes[(size_t) lane].pk[(size_t) stage].exchange (0.0f); }
+    float takeMasterPeak (int which) { return masterPk[(size_t) which].exchange (0.0f); }   // 0 = in, 1 = out
 
     int getPosition() const;   // Anzahl Kettenplaetze VOR dem Split
     int getLatency() const { return latencyNow.load(); }   // Laufzeit des Split-Rack in Samples (Anzeige)
@@ -78,6 +82,7 @@ private:
         IrBank ir;
         std::atomic<NamBlock*> nam { nullptr };
         std::atomic<float> level { 0.0f };
+        std::array<std::atomic<float>, 3> pk {};
         std::vector<float> x, oL, oR, dry;
         // Glaettung (Audio-Thread)
         Smoother sIn, sGL, sGR, sWet, sFade;
@@ -99,6 +104,9 @@ private:
     std::array<Idx, kLanes> idx;
     int idxOn = -1, idxPos = -1, idxLevel = -1, idxMode = -1, idxBlend = -1, idxAuto = -1;
     DelayLine histIn;            // Verlauf des Eingangs
+    std::array<std::atomic<float>, 2> masterPk {};
+    static void pushPeak (std::atomic<float>& a, float v) noexcept { if (v > a.load (std::memory_order_relaxed)) a.store (v, std::memory_order_relaxed); }
+    static float peakOf (const float* x, int n) noexcept { float m = 0.0f; for (int i = 0; i < n; ++i) m = std::max (m, std::abs (x[i])); return m; }
     Smoother sMaster;
     std::atomic<int> latencyNow { 0 };
     static constexpr int kMaxLatency = 8192;

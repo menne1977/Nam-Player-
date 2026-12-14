@@ -4,6 +4,7 @@
 #include "../PluginProcessor.h"
 #include "BlockEditor.h"
 #include "LookAndFeel.h"
+#include "SplitPatchBay.h"
 
 namespace dtm
 {
@@ -19,6 +20,7 @@ public:
     void resized() override;
     void refresh();                       // Namen/Status aktualisieren
     void visibilityChanged() override;
+    static constexpr int preferredHeight = 1010;   // passt komplett hinein, sonst wird gescrollt
 
 private:
     struct ToggleCtl
@@ -55,20 +57,43 @@ private:
     void stepIr (int lane, int slot, int dir);
     float real (const juce::String& id) const;
     static juce::Colour laneColour (int lane);
-    void drawSchematic (juce::Graphics&, juce::Rectangle<float> r);
-    // Tatsaechliche Verdrahtung je nach Modus (fuer die Skizze)
-    float effFromIn (int lane) const;
-    float effSend (int lane, int from) const;
-    bool effAudible (int lane) const;
-    int mode() const;
 
     TitanProcessor& proc;
     std::array<LaneUi, SplitRack::kLanes> lanes;
     std::unique_ptr<ToggleCtl> splitOn, autoLevel;
     juce::OwnedArray<ParamControl> topKnobs;
-    juce::Rectangle<int> topArea, schematicArea;
+    juce::Rectangle<int> topArea;
+    SplitPatchBay patchBay;
+    juce::TextButton templates { juce::String::fromUTF8 ("VORLAGEN ▾") };
+    juce::Label latencyLabel;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::String lastNamStatus[SplitRack::kLanes];
     juce::Label hint;
 };
 } // namespace dtm
+
+namespace dtm
+{
+// Rahmen mit Bildlauf: zeigt das Split-Rack immer vollstaendig (bei kleinem Fenster mit Scrollbalken)
+class SplitView : public juce::Component
+{
+public:
+    explicit SplitView (TitanProcessor& p) : panel (p)
+    {
+        view.setViewedComponent (&panel, false);
+        view.setScrollBarsShown (true, false);
+        view.setScrollBarThickness (12);
+        addAndMakeVisible (view);
+    }
+    void resized() override
+    {
+        view.setBounds (getLocalBounds());
+        const int w = getWidth() - (getHeight() < SplitPanel::preferredHeight ? view.getScrollBarThickness() : 0);
+        panel.setSize (w, juce::jmax (getHeight(), SplitPanel::preferredHeight));
+    }
+    void refresh() { panel.refresh(); }
+    SplitPanel panel;
+private:
+    juce::Viewport view;
+};
+}

@@ -1,5 +1,6 @@
 #include "LookAndFeel.h"
 #include "BinaryData.h"
+#include "UiSettings.h"
 
 namespace dtm
 {
@@ -36,7 +37,13 @@ TitanLookAndFeel::TitanLookAndFeel()
     condensedBold = Faces::get().condBold;
     regular = Faces::get().reg;
     semibold = Faces::get().semi;
+    UiSettings::applyTheme();
+    applyColours();
+}
 
+void TitanLookAndFeel::applyColours()
+{
+    using namespace juce;
     auto scheme = LookAndFeel_V4::ColourScheme (
         Theme::panel, Theme::bg, Theme::panelHi, Theme::line, Theme::text, Theme::panelHi,
         Theme::text, Theme::accent, Theme::text);
