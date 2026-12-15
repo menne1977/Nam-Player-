@@ -17,6 +17,13 @@ namespace UiSettings
     void resetColours();
     void applyTheme();                 // Theme::* aus den Einstellungen setzen
 
+    // Designs (Farbsaetze). Eingebaute Designs + eigene Dateien (.dtmskin, JSON)
+    struct Skin { const char* name; const char* accent; const char* bg; const char* text; const char* laneA; const char* laneB; const char* laneC; };
+    const std::vector<Skin>& builtinSkins();
+    void applySkin (const Skin& s);
+    bool loadSkinFile (const juce::File& f, juce::String& error);   // .dtmskin laden und anwenden
+    bool saveSkinFile (const juce::File& f);                        // aktuelle Farben speichern
+
     // Ansicht
     double getScale();                 // 1.0 = 1280 x 920
     void setScale (double s);

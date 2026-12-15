@@ -53,6 +53,72 @@ void resetColours()
     applyTheme();
 }
 
+const std::vector<Skin>& builtinSkins()
+{
+    static const std::vector<Skin> s = {
+        { "Titan Orange (Standard)", "ff8a3d", "0f1114", "e8ebef", "ff8a3d", "4c9bef", "5ccf72" },
+        { "Studio Blau",             "3b9cff", "0b1220", "e6eefc", "3b9cff", "ff8a3d", "5ccf72" },
+        { "Matrix Gruen",            "39e07a", "08110c", "dcf5e6", "39e07a", "4c9bef", "ffcf3d" },
+        { "Rot Metal",               "ff3b3b", "120a0b", "f2e6e6", "ff3b3b", "ff9a3d", "4c9bef" },
+        { "Violett Nacht",           "b678ff", "100c18", "ece6f7", "b678ff", "4cc9ef", "ff7ab8" },
+    };
+    return s;
+}
+
+void applySkin (const Skin& s)
+{
+    const char* keys[] = { "c_accent", "c_bg", "c_text", "c_laneA", "c_laneB", "c_laneC" };
+    const char* vals[] = { s.accent, s.bg, s.text, s.laneA, s.laneB, s.laneC };
+    for (int i = 0; i < 6; ++i) props().setValue (keys[i], juce::Colour::fromString ("ff" + juce::String (vals[i])).toString());
+    applyTheme();
+}
+
+namespace
+{
+bool parseColour (const juce::var& v, juce::Colour& out)
+{
+    auto t = v.toString().trim().trimCharactersAtStart ("#");
+    if (t.length() == 6 && t.containsOnly ("0123456789abcdefABCDEF")) { out = juce::Colour::fromString ("ff" + t); return true; }
+    if (t.length() == 8 && t.containsOnly ("0123456789abcdefABCDEF")) { out = juce::Colour::fromString (t).withAlpha (1.0f); return true; }
+    return false;
+}
+}
+
+bool loadSkinFile (const juce::File& f, juce::String& error)
+{
+    const auto j = juce::JSON::parse (f);
+    if (! j.isObject()) { error = "Keine gültige Design-Datei (JSON)"; return false; }
+    // Namen wie in der Datei: accent, background, text, laneA, laneB, laneC (auch "bg", "nam1" usw.)
+    struct Map { const char* key; std::initializer_list<const char*> names; };
+    const Map maps[] = {
+        { "c_accent", { "accent", "akzent" } }, { "c_bg", { "background", "bg", "hintergrund" } }, { "c_text", { "text", "schrift" } },
+        { "c_laneA", { "laneA", "nam1" } }, { "c_laneB", { "laneB", "nam2" } }, { "c_laneC", { "laneC", "nam3" } },
+    };
+    int found = 0;
+    std::vector<std::pair<const char*, juce::Colour>> vals;
+    for (auto& m : maps)
+        for (auto n : m.names)
+            if (j.hasProperty (n)) { juce::Colour c; if (parseColour (j[n], c)) { vals.emplace_back (m.key, c); ++found; } break; }
+    if (found == 0) { error = "Keine Farben gefunden (erwartet: accent, background, text, laneA, laneB, laneC als #RRGGBB)"; return false; }
+    for (auto& v : vals) props().setValue (v.first, v.second.withAlpha (1.0f).toString());
+    applyTheme();
+    return true;
+}
+
+bool saveSkinFile (const juce::File& f)
+{
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("name", f.getFileNameWithoutExtension());
+    auto hex = [] (const char* key) { return "#" + getColour (key).toDisplayString (false).toLowerCase(); };
+    o->setProperty ("accent", hex ("c_accent"));
+    o->setProperty ("background", hex ("c_bg"));
+    o->setProperty ("text", hex ("c_text"));
+    o->setProperty ("laneA", hex ("c_laneA"));
+    o->setProperty ("laneB", hex ("c_laneB"));
+    o->setProperty ("laneC", hex ("c_laneC"));
+    return f.replaceWithText (juce::JSON::toString (juce::var (o)));
+}
+
 namespace
 {
 juce::Colour offset (juce::Colour base, int d)

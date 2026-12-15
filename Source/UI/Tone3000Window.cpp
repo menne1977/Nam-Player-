@@ -153,6 +153,12 @@ public:
         mode.onChange = [this] { reloadTones(); };
         addAndMakeVisible (mode);
 
+        for (auto n : { "Alle Arten", "Full Rig", "Amp", "Pedal", "Outboard / Studio", "IR (Boxen)" })
+            kind.addItem (juce::String::fromUTF8 (n), kind.getNumItems() + 1);
+        kind.setSelectedId (1, juce::dontSendNotification);
+        kind.onChange = [this] { applyFilter(); };
+        addAndMakeVisible (kind);
+
         searchEd.setTextToShowWhenEmpty ("Suchen (z. B. Marshall, Fender, Boost) …", Theme::textFaint);
         searchEd.onReturnKey = [this] { searchNow(); };
         addAndMakeVisible (searchEd);
@@ -223,7 +229,8 @@ public:
         clientEd.setBounds (top.reduced (2));
         r.removeFromTop (4);
         auto row2 = r.removeFromTop (30);
-        mode.setBounds (row2.removeFromLeft (230).reduced (2));
+        mode.setBounds (row2.removeFromLeft (200).reduced (2));
+        kind.setBounds (row2.removeFromLeft (170).reduced (2));
         searchBtn.setBounds (row2.removeFromRight (100).reduced (2));
         searchEd.setBounds (row2.reduced (2));
         r.removeFromTop (6);
@@ -375,12 +382,36 @@ private:
     {
         setP ("t3k_access", {}); setP ("t3k_refresh", {}); setP ("t3k_expires", {});
         updateLoginUi();
-        tones.clear(); models.clear();
+        allTones.clear(); tones.clear(); models.clear();
         toneList.updateContent(); modelList.updateContent();
         setStatus ("Abgemeldet. Gespeicherte Dateien bleiben erhalten.");
     }
 
     // ----- Listen laden
+    bool matchesKind (const ToneRow& t) const
+    {
+        const auto g = t.gear.toLowerCase().replaceCharacter ('_', ' ').replaceCharacter ('-', ' ');
+        switch (kind.getSelectedId())
+        {
+            case 2: return g.contains ("full") || g.contains ("rig");
+            case 3: return g.contains ("amp") && ! g.contains ("full");
+            case 4: return g.contains ("pedal") || g.contains ("stomp");
+            case 5: return g.contains ("outboard") || g.contains ("studio");
+            case 6: return g == "ir" || g.startsWith ("ir ") || g.contains ("impulse") || t.format.toLowerCase().contains ("wav");
+            default: return true;
+        }
+    }
+
+    void applyFilter()
+    {
+        tones.clear();
+        for (auto& t : allTones) if (matchesKind (t)) tones.push_back (t);
+        models.clear();
+        toneList.updateContent(); modelList.updateContent(); toneList.deselectAllRows();
+        updateInfo();
+        setStatus (juce::String ((int) tones.size()) + " Töne" + (kind.getSelectedId() > 1 ? " (gefiltert)" : ""));
+    }
+
     void searchNow()
     {
         if (! loggedIn()) { setStatus ("Zum Suchen bitte anmelden."); return; }
@@ -426,27 +457,24 @@ private:
             onMain ([this, rows, st, ticket]
             {
                 if (ticket != reqTicket.load()) return;
-                tones = rows; models.clear();
-                toneList.updateContent(); modelList.updateContent(); toneList.deselectAllRows();
-                updateInfo();
+                allTones = rows;
+                applyFilter();
                 if (st == 401 || st == 403) setStatus ("Keine Berechtigung – bitte neu anmelden.");
                 else if (st != 200) setStatus ("Keine Verbindung oder Fehler (" + juce::String (st) + ").");
-                else setStatus (juce::String ((int) tones.size()) + " Töne");
             });
         });
     }
 
     void loadLocalTones()
     {
-        tones.clear(); models.clear();
+        allTones.clear(); tones.clear(); models.clear();
         for (bool ir : { false, true })
             for (auto& d : baseFolder (proc, ir).findChildFiles (juce::File::findDirectories, false))
             {
                 ToneRow t; t.id = d.getFullPathName(); t.title = d.getFileName(); t.gear = ir ? "IR" : "NAM"; t.localDir = d;
-                tones.push_back (t);
+                allTones.push_back (t);
             }
-        toneList.updateContent(); modelList.updateContent(); toneList.deselectAllRows();
-        updateInfo();
+        applyFilter();
         setStatus (juce::String ((int) tones.size()) + " gespeicherte Töne (offline)");
     }
 
@@ -728,8 +756,9 @@ private:
     ModelModel modelModel;
     std::map<juce::String, juce::Image> imgs;
     std::set<juce::String> pending;
-    std::vector<ToneRow> tones;
+    std::vector<ToneRow> allTones, tones;
     std::vector<ModelRow> models;
+    juce::ComboBox kind;
     juce::String loginCode;
     juce::Rectangle<int> toneArea, modelArea, codeArea, picArea;
 };

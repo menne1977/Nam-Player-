@@ -144,6 +144,12 @@ void TitanEditor::showViewMenu()
     m.addSectionHeader ("Fenster");
     m.addSubMenu (juce::String::fromUTF8 ("Größe"), size);
     m.addSeparator();
+    juce::PopupMenu skins;
+    for (int i = 0; i < (int) UiSettings::builtinSkins().size(); ++i) skins.addItem (30 + i, UiSettings::builtinSkins()[(size_t) i].name);
+    skins.addSeparator();
+    skins.addItem (40, juce::String::fromUTF8 ("Design aus Datei laden (.dtmskin) …"));
+    skins.addItem (41, juce::String::fromUTF8 ("Aktuelles Design als Datei speichern …"));
+    m.addSubMenu ("Design", skins);
     m.addSectionHeader ("Farben");
     m.addItem (10, juce::String::fromUTF8 ("Farben einstellen (RGB) …"));
     m.addItem (11, juce::String::fromUTF8 ("Farben zurücksetzen"));
@@ -175,6 +181,29 @@ void TitanEditor::showViewMenu()
             case 6: applyScale (0.5); break;
             case 10: ColourWindow::show ([safe = juce::Component::SafePointer<TitanEditor> (this)] { if (safe != nullptr) safe->refreshColours(); }); break;
             case 11: UiSettings::resetColours(); refreshColours(); break;
+            case 40:
+            {
+                auto fc = std::make_shared<juce::FileChooser> ("Design laden", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), "*.dtmskin;*.json");
+                fc->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                                 [fc, safe = juce::Component::SafePointer<TitanEditor> (this)] (const juce::FileChooser& c)
+                {
+                    if (safe == nullptr || ! c.getResult().existsAsFile()) return;
+                    juce::String err;
+                    if (UiSettings::loadSkinFile (c.getResult(), err)) safe->refreshColours();
+                    else juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Design", err);
+                });
+                break;
+            }
+            case 41:
+            {
+                auto fc = std::make_shared<juce::FileChooser> ("Design speichern", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Mein Design.dtmskin"), "*.dtmskin");
+                fc->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
+                                 [fc] (const juce::FileChooser& c)
+                {
+                    if (c.getResult() != juce::File()) UiSettings::saveSkinFile (c.getResult().withFileExtension ("dtmskin"));
+                });
+                break;
+            }
             case 20: UiSettings::setSplashEnabled (! UiSettings::splashEnabled()); break;
             case 21:
             {
@@ -191,7 +220,13 @@ void TitanEditor::showViewMenu()
                 splash.toFront (false);
                 splash.start();
                 break;
-            default: break;
+            default:
+                if (r >= 30 && r < 30 + (int) UiSettings::builtinSkins().size())
+                {
+                    UiSettings::applySkin (UiSettings::builtinSkins()[(size_t) (r - 30)]);
+                    refreshColours();
+                }
+                break;
         }
     });
 }

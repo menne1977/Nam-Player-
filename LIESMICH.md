@@ -268,3 +268,13 @@ GitHub → Actions → letzter Lauf → Artifacts:
 
 Oben rechts der Knopf **TONE3000**: Töne suchen (Beliebt, Neu, Favoriten, Eigene, Schon geladen), mit Bild ansehen, **Speichern**, **Laden in …** (NAM 1/2/3, Block, IR-Box) und **Löschen** (Modell oder ganzer Ton). Gespeichertes liegt in `Dokumente/NAM Player/NAM/TONE3000` bzw. `…/IRs/TONE3000` und geht auch offline („Gespeichert“).
 Einmalig: Schlüssel (Client-ID) auf tone3000.com/api holen, eintragen, „Anmelden“ – der Code wird im Browser bestätigt. Es wird kein Passwort im Programm gespeichert.
+
+## Designs (Aussehen)
+
+Menü **ANSICHT · FARBEN → Design**: 5 eingebaute Designs (Titan Orange, Studio Blau, Matrix Grün, Rot Metal, Violett Nacht), eigene Designs aus einer Datei laden oder das aktuelle speichern.
+Eine Design-Datei (`.dtmskin`) ist eine kleine Textdatei. Du kannst sie von einer anderen KI schreiben lassen – gib ihr dieses Beispiel (dunkle Hintergründe, helle Schrift):
+
+```json
+{ "name": "Mein Design", "accent": "#ff8a3d", "background": "#0f1114", "text": "#e8ebef",
+  "laneA": "#ff8a3d", "laneB": "#4c9bef", "laneC": "#5ccf72" }
+```
