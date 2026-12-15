@@ -36,6 +36,7 @@ public:
         if (overlay == "calib") calibrationOverlay.setVisible (true);
     }
 
+    void refreshColoursForTest() { refreshColours(); }
 private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void timerCallback() override;
@@ -57,6 +58,7 @@ private:
     juce::TextButton tabBlock { "BLOCK-EDITOR" }, tabSplit { "SPLIT-RACK  (3x NAM)" };
     void showTab (int tab);
     int currentTab = 0;
+    juce::uint32 shownColours[4] { Theme::accent.getARGB(), Theme::laneA.getARGB(), Theme::laneB.getARGB(), Theme::laneC.getARGB() };
     TunerOverlay tunerOverlay;
     MidiOverlay midiOverlay;
     MetronomeOverlay metronomeOverlay;

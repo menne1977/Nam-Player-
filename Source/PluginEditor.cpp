@@ -1,5 +1,7 @@
 #include "PluginEditor.h"
+#include <map>
 #include "UI/Tone3000Window.h"
+#include "UI/PluginManagerWindow.h"
 #include "UI/UiSettings.h"
 #include "UI/ColourWindow.h"
 
@@ -103,6 +105,8 @@ TitanEditor::TitanEditor (TitanProcessor& p)
 
 TitanEditor::~TitanEditor()
 {
+    Tone3000::close();
+    PluginManagerWindow::closeIfOpen();
     backingWindow.reset();
     tracksWindow.reset();
     proc.removeChangeListener (this);
@@ -121,6 +125,26 @@ void TitanEditor::applyScale (double sc)
 
 void TitanEditor::refreshColours()
 {
+    // Bausteine, die ihre Akzentfarbe beim Bau gemerkt haben ("accent"-Eigenschaft), auf die neuen Farben umstellen
+    const juce::Colour now[] = { Theme::accent, Theme::laneA, Theme::laneB, Theme::laneC };
+    std::map<juce::uint32, juce::uint32> remap;
+    for (int i = 0; i < 4; ++i)
+        if (shownColours[i] != now[i].getARGB()) remap[shownColours[i]] = now[i].getARGB();
+    if (! remap.empty())
+    {
+        std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
+        {
+            auto& props = c.getProperties();
+            if (props.contains ("accent"))
+            {
+                const auto v = (juce::uint32) (juce::int64) props["accent"];
+                if (auto it = remap.find (v); it != remap.end()) props.set ("accent", (juce::int64) it->second);
+            }
+            for (auto* ch : c.getChildren()) walk (*ch);
+        };
+        walk (*this);
+    }
+    for (int i = 0; i < 4; ++i) shownColours[i] = now[i].getARGB();
     lnf->applyColours();
     sendLookAndFeelChange();
     root.sendLookAndFeelChange();

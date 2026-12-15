@@ -15,6 +15,7 @@ public:
     ~PluginManagerWindow() override;
     void closeButtonPressed() override;
     static void show (TitanProcessor& p);   // einmaliges Fenster
+    static void closeIfOpen();              // beim Schliessen des Editors
 
 private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override;

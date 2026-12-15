@@ -2,6 +2,8 @@
 #include "../Source/PluginProcessor.h"
 #include "../Source/PluginEditor.h"
 #include "../Source/UI/SplashScreen.h"
+#include "../Source/UI/UiSettings.h"
+#include "../Source/UI/Tone3000Window.h"
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
 
@@ -56,6 +58,48 @@ int main (int argc, char** argv)
         };
         if (auto* sp = findPanel (ed.get())) save (*sp, "split_full.png");
     }
+    // TONE3000-Fenster (offline-Liste mit Testdaten), normal und vergroessert
+    {
+        auto nam = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("NAM Player/NAM/TONE3000");
+        nam.getChildFile ("Marshall JCM800 Test").createDirectory();
+        nam.getChildFile ("Marshall JCM800 Test/Crunch.nam").replaceWithText ("{}");
+        nam.getChildFile ("Marshall JCM800 Test/Lead.nam").replaceWithText ("{}");
+        nam.getChildFile ("Boss SD-1 Test").createDirectory();
+        nam.getChildFile ("Boss SD-1 Test/Drive 5.nam").replaceWithText ("{}");
+        auto panel = dtm::Tone3000::createPanelForTest (*tp);
+        auto* win = panel.get();
+        if (win != nullptr)
+        {
+            auto* c = win;
+            std::function<juce::ComboBox*(juce::Component*)> firstCombo = [&] (juce::Component* x) -> juce::ComboBox*
+            {
+                if (auto* cb = dynamic_cast<juce::ComboBox*> (x)) if (cb->getNumItems() == 6 && cb->getItemText (5).startsWith ("Gespeichert")) return cb;
+                for (auto* ch : x->getChildren()) if (auto* r = firstCombo (ch)) return r;
+                return nullptr;
+            };
+            if (auto* cb = firstCombo (c)) cb->setSelectedId (6, juce::sendNotificationSync);
+            std::function<juce::ListBox*(juce::Component*)> firstList = [&] (juce::Component* x) -> juce::ListBox*
+            {
+                if (auto* lb = dynamic_cast<juce::ListBox*> (x)) return lb;
+                for (auto* ch : x->getChildren()) if (auto* r = firstList (ch)) return r;
+                return nullptr;
+            };
+            if (auto* lb = firstList (c)) lb->selectRow (1);
+            save (*c, "t3k.png");
+            if (auto* b = dynamic_cast<juce::Button*> (find (c, "A+"))) { b->onClick(); b->onClick(); b->onClick(); }
+            c->setSize (1200, 800);
+            save (*c, "t3k_gross.png");
+            if (auto* b = dynamic_cast<juce::Button*> (find (c, "A-"))) { b->onClick(); b->onClick(); b->onClick(); }
+        }
+        else std::cerr << "kein TONE3000-Fenster\n";
+    }
+    // Design "Studio Blau" testen
+    dtm::UiSettings::applySkin (dtm::UiSettings::builtinSkins()[1]);
+    if (auto* te = dynamic_cast<dtm::TitanEditor*> (ed.get())) te->refreshColoursForTest();
+    save (*ed, "skin_blau.png");
+    dtm::UiSettings::resetColours();
+    if (auto* te = dynamic_cast<dtm::TitanEditor*> (ed.get())) te->refreshColoursForTest();
+
     ed->setSize (640, 460);
 
     save (*ed, "split_half.png");

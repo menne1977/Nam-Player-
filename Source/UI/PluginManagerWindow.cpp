@@ -31,6 +31,11 @@ void PluginManagerWindow::changeListenerCallback (juce::ChangeBroadcaster*) { pr
 
 void PluginManagerWindow::closeButtonPressed() { delete this; }
 
+void PluginManagerWindow::closeIfOpen()
+{
+    if (instanceWin != nullptr) delete instanceWin.getComponent();
+}
+
 void PluginManagerWindow::show (TitanProcessor& p)
 {
     if (instanceWin != nullptr) { instanceWin->toFront (true); return; }
