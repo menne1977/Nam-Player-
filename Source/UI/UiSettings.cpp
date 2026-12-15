@@ -87,7 +87,7 @@ bool parseColour (const juce::var& v, juce::Colour& out)
 bool loadSkinFile (const juce::File& f, juce::String& error)
 {
     const auto j = juce::JSON::parse (f);
-    if (! j.isObject()) { error = "Keine gültige Design-Datei (JSON)"; return false; }
+    if (! j.isObject()) { error = juce::String::fromUTF8 ("Keine gültige Design-Datei (JSON)"); return false; }
     // Namen wie in der Datei: accent, background, text, laneA, laneB, laneC (auch "bg", "nam1" usw.)
     struct Map { const char* key; std::initializer_list<const char*> names; };
     const Map maps[] = {

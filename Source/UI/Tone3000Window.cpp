@@ -139,7 +139,7 @@ public:
         link.setButtonText ("tone3000.com");
         link.setURL (juce::URL ("https://www.tone3000.com"));
 
-        clientEd.setTextToShowWhenEmpty ("Schlüssel (Client-ID) von tone3000.com/api", Theme::textFaint);
+        clientEd.setTextToShowWhenEmpty (juce::String::fromUTF8 ("Schlüssel (Client-ID) von tone3000.com/api"), Theme::textFaint);
         clientEd.setText (getP ("t3k_client"), false);
         clientEd.onTextChange = [this] { setP ("t3k_client", clientEd.getText().trim()); };
         addAndMakeVisible (clientEd);
@@ -159,7 +159,7 @@ public:
         kind.onChange = [this] { applyFilter(); };
         addAndMakeVisible (kind);
 
-        searchEd.setTextToShowWhenEmpty ("Suchen (z. B. Marshall, Fender, Boost) …", Theme::textFaint);
+        searchEd.setTextToShowWhenEmpty (juce::String::fromUTF8 ("Suchen (z. B. Marshall, Fender, Boost) …"), Theme::textFaint);
         searchEd.onReturnKey = [this] { searchNow(); };
         addAndMakeVisible (searchEd);
         addAndMakeVisible (searchBtn);
@@ -187,9 +187,10 @@ public:
         status.setColour (juce::Label::textColourId, Theme::textDim);
         addAndMakeVisible (status);
 
+        startTimer (300);
         updateLoginUi();
         if (loggedIn()) reloadTones();
-        else setStatus ("Zuerst Schlüssel eintragen und „Anmelden“ drücken. Gespeicherte Modelle gehen auch ohne Anmeldung (Liste „Gespeichert“).");
+        else setStatus (juce::String::fromUTF8 ("Zuerst Schlüssel eintragen und „Anmelden“ drücken. Gespeicherte Modelle gehen auch ohne Anmeldung (Liste „Gespeichert“)."));
     }
 
     ~Panel() override { alive->store (false); }
@@ -202,7 +203,7 @@ public:
         g.fillRoundedRectangle (modelArea.toFloat(), 6.0f);
         g.setColour (Theme::textFaint);
         g.setFont (11.0f);
-        g.drawText ("TÖNE", toneArea.removeFromTop (16).reduced (8, 0), juce::Justification::centredLeft);
+        g.drawText (juce::String::fromUTF8 ("TÖNE"), toneArea.removeFromTop (16).reduced (8, 0), juce::Justification::centredLeft);
         g.drawText ("MODELLE (Regler-Einstellungen eines Tons)", modelArea.removeFromTop (16).reduced (8, 0), juce::Justification::centredLeft);
         {
             const int tr = toneList.getSelectedRow();
@@ -308,7 +309,7 @@ private:
         });
     }
 
-    void setStatus (const juce::String& t) { status.setText (juce::String::fromUTF8 (t.toRawUTF8()), juce::dontSendNotification); }
+    void setStatus (const juce::String& t) { status.setText (t, juce::dontSendNotification); }
 
     void updateLoginUi()
     {
@@ -320,9 +321,9 @@ private:
     void startLogin()
     {
         const auto cid = clientEd.getText().trim();
-        if (cid.isEmpty()) { setStatus ("Bitte zuerst den Schlüssel (Client-ID) von tone3000.com/api eintragen."); return; }
+        if (cid.isEmpty()) { setStatus (juce::String::fromUTF8 ("Bitte zuerst den Schlüssel (Client-ID) von tone3000.com/api eintragen.")); return; }
         setP ("t3k_client", cid);
-        setStatus ("Hole Anmelde-Code …");
+        setStatus (juce::String::fromUTF8 ("Hole Anmelde-Code …"));
         auto a = alive;
         juce::Thread::launch ([this, a, cid]
         {
@@ -330,7 +331,7 @@ private:
             if (! a->load()) return;
             if (r.status != 200 || ! r.json.hasProperty ("device_code"))
             {
-                onMain ([this, st = r.status] { setStatus ("Anmeldung nicht möglich (Antwort " + juce::String (st) + "). Schlüssel prüfen."); });
+                onMain ([this, st = r.status] { setStatus (juce::String::fromUTF8 ("Anmeldung nicht möglich (Antwort ") + juce::String (st) + juce::String::fromUTF8 ("). Schlüssel prüfen.")); });
                 return;
             }
             const auto device = r.json["device_code"].toString();
@@ -344,7 +345,7 @@ private:
             {
                 loginCode = user;
                 resized();
-                setStatus ("Seite öffnet sich – dort den Code bestätigen: " + uri);
+                setStatus (juce::String::fromUTF8 ("Seite öffnet sich – dort den Code bestätigen: ") + uri);
                 juce::URL (uri).launchInDefaultBrowser();
             });
             const auto until = juce::Time::currentTimeMillis() + (juce::int64) expires * 1000;
@@ -370,11 +371,11 @@ private:
                 if (err == "slow_down") interval += 5;
                 else if (err == "access_denied" || err == "expired_token")
                 {
-                    onMain ([this, err] { loginCode = {}; resized(); setStatus (err == "access_denied" ? "Anmeldung abgelehnt." : "Code abgelaufen – nochmal „Anmelden“."); });
+                    onMain ([this, err] { loginCode = {}; resized(); setStatus (err == "access_denied" ? "Anmeldung abgelehnt." : juce::String::fromUTF8 ("Code abgelaufen – nochmal „Anmelden“.")); });
                     return;
                 }
             }
-            onMain ([this] { loginCode = {}; resized(); setStatus ("Code abgelaufen – nochmal „Anmelden“."); });
+            onMain ([this] { loginCode = {}; resized(); setStatus (juce::String::fromUTF8 ("Code abgelaufen – nochmal „Anmelden“.")); });
         });
     }
 
@@ -393,8 +394,8 @@ private:
         const auto g = t.gear.toLowerCase().replaceCharacter ('_', ' ').replaceCharacter ('-', ' ');
         switch (kind.getSelectedId())
         {
-            case 2: return g.contains ("full") || g.contains ("rig");
-            case 3: return g.contains ("amp") && ! g.contains ("full");
+            case 2: return g.contains ("full") || g.contains ("rig") || g.contains ("amp cab");
+            case 3: return g.contains ("amp") && ! g.contains ("full") && ! g.contains ("cab");
             case 4: return g.contains ("pedal") || g.contains ("stomp");
             case 5: return g.contains ("outboard") || g.contains ("studio");
             case 6: return g == "ir" || g.startsWith ("ir ") || g.contains ("impulse") || t.format.toLowerCase().contains ("wav");
@@ -402,14 +403,30 @@ private:
         }
     }
 
-    void applyFilter()
+    void applyFilter (bool keepSelection = false)
     {
+        juce::String selId;
+        const int sr = toneList.getSelectedRow();
+        if (keepSelection && juce::isPositiveAndBelow (sr, (int) tones.size())) selId = tones[(size_t) sr].id;
         tones.clear();
         for (auto& t : allTones) if (matchesKind (t)) tones.push_back (t);
-        models.clear();
-        toneList.updateContent(); modelList.updateContent(); toneList.deselectAllRows();
-        updateInfo();
-        setStatus (juce::String ((int) tones.size()) + " Töne" + (kind.getSelectedId() > 1 ? " (gefiltert)" : ""));
+        toneList.updateContent();
+        if (selId.isNotEmpty())
+        {
+            for (int i = 0; i < (int) tones.size(); ++i)
+                if (tones[(size_t) i].id == selId) { juce::SparseSet<int> one; one.addRange ({ i, i + 1 }); toneList.setSelectedRows (one, juce::dontSendNotification); break; }
+        }
+        else
+        {
+            models.clear();
+            modelList.updateContent(); toneList.deselectAllRows();
+            updateInfo();
+        }
+        juce::String s = juce::String ((int) tones.size()) + juce::String::fromUTF8 (" Töne");
+        if (totalCount > 0 && ! (kind.getSelectedId() > 1)) s = juce::String ((int) allTones.size()) + " von " + juce::String (totalCount) + juce::String::fromUTF8 (" Tönen");
+        else if (kind.getSelectedId() > 1) s += " (gefiltert)";
+        if (hasMore) s += juce::String::fromUTF8 (" – mehr beim Scrollen");
+        setStatus (s);
     }
 
     void searchNow()
@@ -417,7 +434,7 @@ private:
         if (! loggedIn()) { setStatus ("Zum Suchen bitte anmelden."); return; }
         const auto q = searchEd.getText().trim();
         if (q.isEmpty()) { reloadTones(); return; }
-        fetchTones ("/tones/search?query=" + esc (q) + "&page_size=25&sort=trending");
+        fetchTones ("/tones/search?query=" + esc (q) + "&page_size=25", true);
     }
 
     void reloadTones()
@@ -426,17 +443,29 @@ private:
         if (m == 6) { loadLocalTones(); return; }
         if (! loggedIn()) { setStatus ("Zum Durchsuchen bitte anmelden."); return; }
         const char* paths[] = { "", "/tones/trending", "/tones/latest", "/tones/favorited?page_size=100", "/tones/created?page_size=100", "/tones/downloaded?page_size=100" };
-        fetchTones (paths[juce::jlimit (1, 5, m)]);
+        fetchTones (paths[juce::jlimit (1, 5, m)], m >= 4);
     }
 
-    void fetchTones (const juce::String& path)
+    void fetchTones (const juce::String& path, bool paged)
     {
-        setStatus ("Lade …");
-        const int ticket = ++reqTicket;
+        baseUrl = path; pagedList = paged; nextPage = 1; hasMore = false; totalCount = 0; loading = false;
+        ++reqTicket;
+        allTones.clear();
+        applyFilter();
+        fetchPage();
+    }
+
+    void fetchPage()
+    {
+        if (loading) return;
+        loading = true;
+        setStatus (juce::String::fromUTF8 ("Lade …"));
+        const int ticket = reqTicket.load();
+        const auto url = pagedList ? baseUrl + (baseUrl.contains ("?") ? "&page=" : "?page=") + juce::String (nextPage) : baseUrl;
         auto a = alive;
-        juce::Thread::launch ([this, a, path, ticket]
+        juce::Thread::launch ([this, a, url, ticket]
         {
-            const auto r = apiGet (path);
+            const auto r = apiGet (url);
             if (! a->load()) return;
             std::vector<ToneRow> rows;
             auto arr = r.json.isArray() ? r.json : r.json["data"];
@@ -454,20 +483,33 @@ private:
                     if (row.id.isNotEmpty()) rows.push_back (row);
                 }
             const int st = r.status;
-            onMain ([this, rows, st, ticket]
+            const int total = r.json.hasProperty ("total") ? (int) r.json["total"] : -1;
+            const int pages = r.json.hasProperty ("total_pages") ? (int) r.json["total_pages"] : 1;
+            onMain ([this, rows, st, ticket, total, pages]
             {
                 if (ticket != reqTicket.load()) return;
-                allTones = rows;
-                applyFilter();
-                if (st == 401 || st == 403) setStatus ("Keine Berechtigung – bitte neu anmelden.");
-                else if (st != 200) setStatus ("Keine Verbindung oder Fehler (" + juce::String (st) + ").");
+                loading = false;
+                if (st == 401 || st == 403) { setStatus (juce::String::fromUTF8 ("Keine Berechtigung – bitte neu anmelden.")); return; }
+                if (st != 200) { setStatus ("Keine Verbindung oder Fehler (" + juce::String (st) + ")."); return; }
+                for (auto& t : rows)
+                {
+                    bool dup = false;
+                    for (auto& e : allTones) if (e.id == t.id) { dup = true; break; }
+                    if (! dup) allTones.push_back (t);
+                }
+                if (total >= 0) totalCount = total;
+                hasMore = pagedList && ! rows.empty() && nextPage < pages && nextPage < 60;
+                ++nextPage;
+                applyFilter (true);
+                // gefiltert: weiter nachladen, bis die Liste halbwegs voll ist
+                if (hasMore && (int) tones.size() < 20) fetchPage();
             });
         });
     }
 
     void loadLocalTones()
     {
-        allTones.clear(); tones.clear(); models.clear();
+        allTones.clear(); tones.clear(); models.clear(); hasMore = false; totalCount = 0; ++reqTicket;
         for (bool ir : { false, true })
             for (auto& d : baseFolder (proc, ir).findChildFiles (juce::File::findDirectories, false))
             {
@@ -475,7 +517,7 @@ private:
                 allTones.push_back (t);
             }
         applyFilter();
-        setStatus (juce::String ((int) tones.size()) + " gespeicherte Töne (offline)");
+        setStatus (juce::String ((int) tones.size()) + juce::String::fromUTF8 (" gespeicherte Töne (offline)"));
     }
 
     void selectTone (int toneRow)
@@ -495,7 +537,7 @@ private:
             modelList.updateContent(); updateInfo();
             return;
         }
-        setStatus ("Lade Modelle …");
+        setStatus (juce::String::fromUTF8 ("Lade Modelle …"));
         const int ticket = ++modelTicket;
         auto a = alive;
         const bool irTone = t.gear.containsIgnoreCase ("ir") && ! t.gear.containsIgnoreCase ("pedal");
@@ -541,8 +583,8 @@ private:
         if (juce::isPositiveAndBelow (tr, (int) tones.size()))
         {
             const auto& t = tones[(size_t) tr];
-            s << t.title << "\n" << t.gear << (t.format.isNotEmpty() ? "  ·  " + t.format : juce::String())
-              << (t.creator.isNotEmpty() ? "  ·  von " + t.creator : juce::String());
+            s << t.title << "\n" << t.gear << (t.format.isNotEmpty() ? juce::String::fromUTF8 ("  ·  ") + t.format : juce::String())
+              << (t.creator.isNotEmpty() ? juce::String::fromUTF8 ("  ·  von ") + t.creator : juce::String());
         }
         info.setText (s, juce::dontSendNotification);
         repaint (picArea);
@@ -562,8 +604,8 @@ private:
         if (! juce::isPositiveAndBelow (mr, (int) models.size())) return;
         auto m = models[(size_t) mr];
         if (m.file.existsAsFile()) { if (done) done (m.file); return; }
-        if (m.url.isEmpty()) { setStatus ("Für dieses Modell gibt es keine Download-Adresse."); return; }
-        setStatus ("Lade herunter: " + m.name + " …");
+        if (m.url.isEmpty()) { setStatus (juce::String::fromUTF8 ("Für dieses Modell gibt es keine Download-Adresse.")); return; }
+        setStatus ("Lade herunter: " + m.name + juce::String::fromUTF8 (" …"));
         auto a = alive;
         juce::Thread::launch ([this, a, m, done, mr]
         {
@@ -605,7 +647,7 @@ private:
         juce::PopupMenu menu;
         if (! ir)
         {
-            menu.addSectionHeader ("Laden in …");
+            menu.addSectionHeader (juce::String::fromUTF8 ("Laden in …"));
             for (int l = 0; l < 3; ++l) menu.addItem (100 + l, juce::String::fromUTF8 ("Split-Rack: NAM ") + juce::String (l + 1));
             menu.addItem (200, juce::String::fromUTF8 ("Block-Editor: gewählter Block (Nr. ") + juce::String (currentSlot() + 1) + ")");
         }
@@ -615,7 +657,7 @@ private:
             {
                 juce::PopupMenu sub;
                 for (int b = 0; b < 4; ++b) sub.addItem (300 + l * 10 + b, "Box " + juce::String (b + 1));
-                menu.addSubMenu (juce::String::fromUTF8 ("Split-Rack: NAM ") + juce::String (l + 1) + " – IR", sub);
+                menu.addSubMenu (juce::String::fromUTF8 ("Split-Rack: NAM ") + juce::String (l + 1) + juce::String::fromUTF8 (" – IR"), sub);
             }
             juce::PopupMenu sub;
             for (int b = 0; b < 4; ++b) sub.addItem (400 + b, "Box " + juce::String (b + 1));
@@ -645,8 +687,8 @@ private:
         if (! juce::isPositiveAndBelow (mr, (int) models.size())) return;
         const auto f = models[(size_t) mr].file;
         juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::QuestionIcon)
-                                          .withTitle ("Löschen").withMessage (juce::String::fromUTF8 ("Datei „") + f.getFileName() + juce::String::fromUTF8 ("“ von der Platte löschen?"))
-                                          .withButton ("Löschen").withButton ("Abbrechen").withAssociatedComponent (this),
+                                          .withTitle (juce::String::fromUTF8 ("Löschen")).withMessage (juce::String::fromUTF8 ("Datei „") + f.getFileName() + juce::String::fromUTF8 ("“ von der Platte löschen?"))
+                                          .withButton (juce::String::fromUTF8 ("Löschen")).withButton ("Abbrechen").withAssociatedComponent (this),
                                       [this, safe = juce::Component::SafePointer<Panel> (this), f] (int res)
         {
             if (safe == nullptr || res != 1) return;
@@ -657,11 +699,11 @@ private:
 
     void afterDelete (bool ok, const juce::File& f)
     {
-        if (! ok) { setStatus ("Konnte nicht löschen: " + f.getFileName()); return; }
+        if (! ok) { setStatus (juce::String::fromUTF8 ("Konnte nicht löschen: ") + f.getFileName()); return; }
         if (mode.getSelectedId() == 6) selectTone (toneList.getSelectedRow());
         else for (auto& m : models) if (m.file == f) m.saved = false;
         modelList.repaint(); updateInfo();
-        setStatus ("Gelöscht: " + f.getFileName());
+        setStatus (juce::String::fromUTF8 ("Gelöscht: ") + f.getFileName());
     }
 
     void deleteTone()
@@ -678,15 +720,15 @@ private:
         }
         if (dirs.empty()) { setStatus ("Von diesem Ton ist nichts gespeichert."); return; }
         juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::QuestionIcon)
-                                          .withTitle ("Löschen").withMessage (juce::String::fromUTF8 ("Alle gespeicherten Modelle von „") + t.title + juce::String::fromUTF8 ("“ löschen?"))
-                                          .withButton ("Alle löschen").withButton ("Abbrechen").withAssociatedComponent (this),
+                                          .withTitle (juce::String::fromUTF8 ("Löschen")).withMessage (juce::String::fromUTF8 ("Alle gespeicherten Modelle von „") + t.title + juce::String::fromUTF8 ("“ löschen?"))
+                                          .withButton (juce::String::fromUTF8 ("Alle löschen")).withButton ("Abbrechen").withAssociatedComponent (this),
                                       [this, safe = juce::Component::SafePointer<Panel> (this), dirs] (int res)
         {
             if (safe == nullptr || res != 1) return;
             bool ok = true;
             for (auto& d : dirs) ok = (d.moveToTrash() || d.deleteRecursively()) && ok;
             if (mode.getSelectedId() == 6) loadLocalTones(); else { for (auto& m : models) m.saved = false; modelList.repaint(); updateInfo(); }
-            setStatus (ok ? "Ton gelöscht." : "Nicht alles konnte gelöscht werden.");
+            setStatus (ok ? juce::String::fromUTF8 ("Ton gelöscht.") : juce::String::fromUTF8 ("Nicht alles konnte gelöscht werden."));
         });
     }
 
@@ -708,11 +750,11 @@ private:
         g.drawText (t.title, 58, 6, w - 134, 20, juce::Justification::centredLeft, true);
         g.setColour (Theme::textDim);
         g.setFont (11.5f);
-        g.drawText (t.gear + (t.creator.isNotEmpty() ? "  ·  " + t.creator : juce::String()), 58, 28, w - 134, 16, juce::Justification::centredLeft, true);
+        g.drawText (t.gear + (t.creator.isNotEmpty() ? juce::String::fromUTF8 ("  ·  ") + t.creator : juce::String()), 58, 28, w - 134, 16, juce::Justification::centredLeft, true);
         if (t.downloads > 0)
         {
             g.setColour (Theme::textFaint);
-            g.drawText (juce::String (t.downloads) + " ↓", w - 74, 6, 66, 20, juce::Justification::centredRight);
+            g.drawText (juce::String (t.downloads) + juce::String::fromUTF8 (" ↓"), w - 74, 6, 66, 20, juce::Justification::centredRight);
         }
     }
     void selectedRowsChanged (int row) override { selectTone (row); }
@@ -736,7 +778,12 @@ private:
         void listBoxItemDoubleClicked (int, const juce::MouseEvent&) override { if (owner) owner->loadMenu(); }
     };
 
-    void timerCallback() override {}
+    void timerCallback() override
+    {
+        if (! hasMore || loading || tones.empty()) return;
+        const int last = toneList.getRowContainingPosition (10, toneList.getHeight() - 2);
+        if (last < 0 || last >= (int) tones.size() - 4) fetchPage();
+    }
 
     TitanProcessor& proc;
     std::function<int()> currentSlot;
@@ -757,6 +804,9 @@ private:
     std::map<juce::String, juce::Image> imgs;
     std::set<juce::String> pending;
     std::vector<ToneRow> allTones, tones;
+    juce::String baseUrl;
+    bool pagedList = false, hasMore = false, loading = false;
+    int nextPage = 1, totalCount = 0;
     std::vector<ModelRow> models;
     juce::ComboBox kind;
     juce::String loginCode;
@@ -767,7 +817,7 @@ class Win : public juce::DocumentWindow
 {
 public:
     Win (TitanProcessor& p, std::function<int()> s, std::function<void()> l)
-        : juce::DocumentWindow ("NAM Player – TONE3000 (Amps, Effekte, IRs laden)", juce::Colour (0xff1b1d22), juce::DocumentWindow::closeButton)
+        : juce::DocumentWindow (juce::String::fromUTF8 ("NAM Player – TONE3000 (Amps, Effekte, IRs laden)"), juce::Colour (0xff1b1d22), juce::DocumentWindow::closeButton)
     {
         setContentOwned (new Panel (p, std::move (s), std::move (l)), true);
         setUsingNativeTitleBar (true);
