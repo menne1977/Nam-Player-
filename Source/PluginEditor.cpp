@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "UI/Tone3000Window.h"
 #include "UI/UiSettings.h"
 #include "UI/ColourWindow.h"
 
@@ -21,6 +22,15 @@ TitanEditor::TitanEditor (TitanProcessor& p)
     for (auto* b : { &tabBlock, &tabSplit }) { b->setClickingTogglesState (false); b->getProperties().set ("accent", (juce::int64) Theme::accent.getARGB()); }
     tabBlock.onClick = [this] { showTab (0); };
     tabSplit.onClick = [this] { showTab (1); };
+    root.addAndMakeVisible (t3kButton);
+    t3kButton.setTooltip (juce::String::fromUTF8 ("TONE3000: Amps, Effekte und IRs suchen, speichern, laden, löschen"));
+    t3kButton.onClick = [this]
+    {
+        Tone3000::show (proc, [this] { return chain.getSelected(); }, [this]
+        {
+            chain.refresh(); blockEditor.rebuild (true); splitPanel.refresh(); header.refresh();
+        });
+    };
     root.addAndMakeVisible (viewButton);
     viewButton.setTooltip (juce::String::fromUTF8 ("Fenstergröße (Voll, Halb …), Farben und Startbild"));
     viewButton.onClick = [this] { showViewMenu(); };
@@ -237,6 +247,7 @@ void TitanEditor::resized()
     tabBlock.setBounds (tabs.removeFromLeft (170).reduced (2, 2));
     tabSplit.setBounds (tabs.removeFromLeft (230).reduced (2, 2));
     viewButton.setBounds (tabs.removeFromRight (210).reduced (2, 2));
+    t3kButton.setBounds (tabs.removeFromRight (110).reduced (2, 2));
     blockEditor.setBounds (r);
     splitPanel.setBounds (r);
     for (auto* o : std::initializer_list<juce::Component*> { &tunerOverlay, &midiOverlay, &metronomeOverlay, &calibrationOverlay, &saveOverlay })

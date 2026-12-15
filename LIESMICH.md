@@ -263,3 +263,8 @@ GitHub → Actions → letzter Lauf → Artifacts:
 - **Ansicht · Farben ▾** (rechts über dem Editor): Größe Voll / 125 % / 100 % / 85 % / 75 % / Halb, Farben per RGB, Startbild an/aus oder eigenes Bild.
 - **< >** schaltet jetzt bei allen Effekten durch die Auswahl derselben Art.
 - Airwindows-Hall und -Delay starten jetzt mit 30 % Effektanteil statt 100 % (klang vorher wie Verzögerung).
+
+## TONE3000 (Amps, Effekte, IRs laden)
+
+Oben rechts der Knopf **TONE3000**: Töne suchen (Beliebt, Neu, Favoriten, Eigene, Schon geladen), mit Bild ansehen, **Speichern**, **Laden in …** (NAM 1/2/3, Block, IR-Box) und **Löschen** (Modell oder ganzer Ton). Gespeichertes liegt in `Dokumente/NAM Player/NAM/TONE3000` bzw. `…/IRs/TONE3000` und geht auch offline („Gespeichert“).
+Einmalig: Schlüssel (Client-ID) auf tone3000.com/api holen, eintragen, „Anmelden“ – der Code wird im Browser bestätigt. Es wird kein Passwort im Programm gespeichert.

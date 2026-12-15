@@ -48,6 +48,7 @@ private:
     ChainView chain;
     BlockEditor blockEditor;
     SplitView splitPanel;
+    juce::TextButton t3kButton { "TONE3000" };
     juce::TextButton viewButton { juce::String::fromUTF8 ("ANSICHT  ·  FARBEN  ▾") };
     NamSplash splash;
     void showViewMenu();

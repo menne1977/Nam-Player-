@@ -102,6 +102,7 @@ set(DTM_SOURCES
     Source/Core/SplitRack.cpp
     Source/UI/SplitPanel.cpp
     Source/UI/PluginManagerWindow.cpp
+    Source/UI/Tone3000Window.cpp
     Source/UI/SplitPatchBay.cpp
     Source/UI/UiSettings.cpp
     Source/UI/ColourWindow.cpp
