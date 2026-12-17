@@ -77,7 +77,7 @@ private:
 		bip_dvRA, bip_dvRB, bip_dvRC, bip_dvRD, bip_pvRA, bip_pvRB, bip_pvRC, bip_pvRD,
 		bip_total //each distortion section can have one of these, it stacks well
 	}; //not remotely elliptic BLEP antialiasing, instead it is derivative BIP :D
-	double bip[bip_total][12];		
+	double bip[bip_total][18]; //Vorlage: [12], aber der Index geht bis zu 16 Stufen -> Zugriff ausserhalb, ungueltige Werte		
 
 	double angSL[18][12];
 	double angAL[18][12];

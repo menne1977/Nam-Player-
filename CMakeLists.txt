@@ -261,4 +261,11 @@ if(DTM_BUILD_SHOT)
     target_include_directories(NamShot PRIVATE $<TARGET_PROPERTY:NamPlayer,INCLUDE_DIRECTORIES>)
     target_compile_definitions(NamShot PRIVATE $<TARGET_PROPERTY:NamPlayer,COMPILE_DEFINITIONS>)
     target_compile_features(NamShot PRIVATE cxx_std_17)
+
+    # Regler-Pruefung: misst, ob jeder Regler hoerbar etwas aendert
+    add_executable(NamEffCheck Tools/effcheck.cpp)
+    target_link_libraries(NamEffCheck PRIVATE NamPlayer NamPlayerData)
+    target_include_directories(NamEffCheck PRIVATE $<TARGET_PROPERTY:NamPlayer,INCLUDE_DIRECTORIES> Source)
+    target_compile_definitions(NamEffCheck PRIVATE $<TARGET_PROPERTY:NamPlayer,COMPILE_DEFINITIONS>)
+    target_compile_features(NamEffCheck PRIVATE cxx_std_17)
 endif()

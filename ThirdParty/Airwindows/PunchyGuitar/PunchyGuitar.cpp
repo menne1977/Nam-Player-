@@ -31,8 +31,8 @@ PunchyGuitar::PunchyGuitar(audioMasterCallback audioMaster) :
 	}
 	for(int y=0; y<11; y++) {
 		angG[y] = 0.0;
-		for (int x = 0; x < bip_total; x++) bip[x][y] = 0.0;
 	}
+	for(int y=0; y<18; y++) for (int x = 0; x < bip_total; x++) bip[x][y] = 0.0;
 	for(int count = 0; count < 36; count++) {
 		iirHPositionL[count] = 0.0;
 		iirHAngleL[count] = 0.0;
@@ -46,9 +46,11 @@ PunchyGuitar::PunchyGuitar(audioMasterCallback audioMaster) :
 	WasNegativeL = false;
 	ZeroCrossL = 0;
 	gaterollerL = 0.0;	
+	gateL = 0.0; //in der Vorlage nicht gesetzt -> zufaelliger Startwert, Ausgabe war ungueltig (NaN)
 	WasNegativeR = false;
 	ZeroCrossR = 0;
 	gaterollerR = 0.0;	
+	gateR = 0.0;
 	
 	fpdL = 1.0; while (fpdL < 16386) fpdL = rand()*UINT32_MAX;
 	fpdR = 1.0; while (fpdR < 16386) fpdR = rand()*UINT32_MAX;
