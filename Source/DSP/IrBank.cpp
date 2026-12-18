@@ -10,6 +10,8 @@ IrBank::IrBank()
     {
         conv[(size_t) i] = std::make_unique<juce::dsp::Convolution> (juce::dsp::Convolution::NonUniform { 256 });
         loaded[(size_t) i].store (false);
+        irEnergy[(size_t) i].store (1.0f);
+        irRate[(size_t) i].store (48000.0f);
     }
     roomL.assign (512, 0.0f);
     roomR.assign (512, 0.0f);
@@ -60,9 +62,25 @@ bool IrBank::loadIR (int slot, const juce::File& f, juce::String& error)
         return false;
     }
     const double seconds = (double) reader->lengthInSamples / juce::jmax (1.0, reader->sampleRate);
+    // Energie der Impulsantwort messen: so wird jede Box (auch sehr leise oder laute Dateien) auf gleiche Lautstaerke gebracht
+    {
+        const int len = (int) std::min ((long long) reader->lengthInSamples, (long long) (reader->sampleRate * 4.0));
+        juce::AudioBuffer<float> tmpIr ((int) juce::jmax (1u, reader->numChannels), len);
+        reader->read (&tmpIr, 0, len, 0, true, true);
+        double e = 0.0;
+        for (int ch = 0; ch < tmpIr.getNumChannels(); ++ch)
+        {
+            double ce = 0.0;
+            const float* d = tmpIr.getReadPointer (ch);
+            for (int i = 0; i < len; ++i) ce += (double) d[i] * d[i];
+            e = juce::jmax (e, ce);
+        }
+        irEnergy[(size_t) slot].store ((float) juce::jmax (1.0e-12, e));
+        irRate[(size_t) slot].store ((float) reader->sampleRate);
+    }
     reader.reset();
     conv[(size_t) slot]->loadImpulseResponse (f, juce::dsp::Convolution::Stereo::no, juce::dsp::Convolution::Trim::yes, 0,
-                                              juce::dsp::Convolution::Normalise::yes);
+                                              juce::dsp::Convolution::Normalise::no);
     files[(size_t) slot] = f;
     names[(size_t) slot] = f.getFileNameWithoutExtension();
     infos[(size_t) slot] = juce::String (seconds, seconds < 1.0 ? 2 : 1) + " s";
@@ -193,7 +211,10 @@ void IrBank::process (const float* in, float* outL, float* outR, int n, const fl
         auto& gr = gainR[(size_t) s];
         float pl = 1.0f, pr = 1.0f;
         panGains (real[panIndex (s)], pl, pr);
-        const float g = w[s] * dbToGain (real[lvlIndex (s)]);
+        // Pegelausgleich: weisses Rauschen kommt mit gleichem Pegel wieder heraus (Gitarre ca. +/- 3 dB)
+        const float e = irEnergy[(size_t) s].load() * (float) (sr / juce::jmax (8000.0f, irRate[(size_t) s].load()));
+        const float norm = juce::jlimit (0.01f, 300.0f, 1.0f / std::sqrt (juce::jmax (1.0e-12f, e)));
+        const float g = w[s] * dbToGain (real[lvlIndex (s)]) * norm;
         gl.set (g * pl);
         gr.set (g * pr);
         // Box, die gerade ausgeblendet wird, laeuft weiter, bis ihr Gewicht ~0 ist (kein Knacken)

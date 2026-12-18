@@ -50,6 +50,7 @@ private:
 
     std::array<std::unique_ptr<juce::dsp::Convolution>, kSlots> conv;
     std::array<std::atomic<bool>, kSlots> loaded;
+    std::array<std::atomic<float>, kSlots> irEnergy, irRate;   // Energie der Impulsantwort -> automatischer Pegelausgleich
     std::array<juce::File, kSlots> files;
     std::array<juce::String, kSlots> names, infos;
     std::array<Smoother, kSlots> gainL, gainR;

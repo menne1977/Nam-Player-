@@ -320,3 +320,9 @@ Jedes Bild ist freiwillig. `"deckkraft"` (0 bis 1) legt fest, wie stark die Flä
 - **TONE3000-Ordner**: gespeichert wird jetzt in `TONE3000 / Gitarre oder Bass / Art (Verstärker, Pedale, Full Rig, Boxen …) / Titel`. Bass wird am Namen erkannt, per „Ablage“ unten lässt sich Gitarre/Bass fest wählen. Ältere Ordner werden weiter gefunden.
 - **Hilfetexte**: Maus auf einen Knopf, Regler oder ein Feld halten zeigt, was er macht.
 - Fenster (TONE3000, Spuren, Backing, VST) kommen per Klick nach vorn, VST-Fenster sind nicht mehr „immer oben“.
+
+## Version 2.1 – Abhör-Korrektur, Auto-Klang, IR-Pegel
+
+- **Abhör-Korrektur** (Werkzeuge → Abhör-Korrektur): gleicht den Ausgang an Box oder Kopfhörer an – JBL 104, beyerdynamic DT 880, Blackstar ID:Core 10, Studio-Monitor, Kopfhörer allgemein, Laptop. Stärke 100/75/50 %. Die Kurven sind Schätzwerte, keine Messungen.
+- **Auto-Klang** (Werkzeuge → Auto-Klang): 10 Sekunden normal spielen, das Programm vergleicht das Spektrum mit einer CD-ähnlichen Zielkurve und stellt einen 8-Band-Ausgleich (max. ±6 dB) ein. An/Aus und Zurücksetzen im selben Menü; wird mit dem Projekt gespeichert.
+- **IR-Loader**: jede Box wird beim Laden automatisch auf gleiche Lautstärke gebracht (vorher wurden Boxen sehr leise).

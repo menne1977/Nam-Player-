@@ -145,9 +145,43 @@ void TitanEditor::attach (TitanProcessor& p)
         m.addItem (1, juce::String::fromUTF8 ("Metronom (BPM, Klick, Tap-Tempo)"));
         m.addItem (2, juce::String::fromUTF8 ("Pegel einmessen (Interface)"));
         m.addItem (3, juce::String::fromUTF8 ("Spuren aufnehmen & Platz-Assistent (Gitarre + Bass)"));
+        {
+            auto& at = mainProc.getAutoTone();
+            juce::PopupMenu am;
+            am.addItem (40, at.isMeasuring() ? juce::String::fromUTF8 ("Messung läuft … (") + juce::String (at.progressPercent()) + " %)" : juce::String::fromUTF8 ("Messen: 10 Sekunden normal spielen"), ! at.isMeasuring());
+            am.addItem (41, "Auto-Klang an", true, at.isEnabled());
+            am.addItem (42, juce::String::fromUTF8 ("Zurücksetzen"));
+            m.addSubMenu (juce::String::fromUTF8 ("Auto-Klang (stellt sich auf CD-Sound ein)"), am);
+        }
+        {
+            juce::PopupMenu mon;
+            const int cur = juce::roundToInt (mainProc.globalParam ("monitor")->convertFrom0to1 (mainProc.globalParam ("monitor")->getValue()));
+            for (int i = 0; i < MonitorEq::numProfiles; ++i)
+                mon.addItem (10 + i, juce::String::fromUTF8 (MonitorEq::profileName (i)), true, i == cur);
+            mon.addSeparator();
+            const float st = mainProc.globalParam ("monstr")->getValue();
+            mon.addItem (30, "Stärke 100 %", true, st > 0.9f);
+            mon.addItem (31, "Stärke 75 %", true, st > 0.6f && st <= 0.9f);
+            mon.addItem (32, "Stärke 50 %", true, st <= 0.6f);
+            m.addSubMenu (juce::String::fromUTF8 ("Abhör-Korrektur (Box / Kopfhörer anpassen)"), mon);
+        }
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (header.get()).withMinimumWidth (300),
                          [this] (int r)
                          {
+                             if (r >= 10 && r < 10 + MonitorEq::numProfiles)
+                             {
+                                 auto* mp = mainProc.globalParam ("monitor");
+                                 mp->setValueNotifyingHost (mp->convertTo0to1 ((float) (r - 10)));
+                             }
+                             if (r == 40)
+                             {
+                                 mainProc.getAutoTone().startMeasure (10.0f);
+                                 juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, juce::String::fromUTF8 ("Auto-Klang"),
+                                     juce::String::fromUTF8 ("Spiel jetzt etwa 10 Sekunden so, wie du später klingen willst (Riffs, Akkorde). Danach stellt sich der Klang von selbst ein. Stille wird nicht mitgezählt."));
+                             }
+                             if (r == 41) mainProc.getAutoTone().setEnabled (! mainProc.getAutoTone().isEnabled());
+                             if (r == 42) mainProc.getAutoTone().clear();
+                             if (r >= 30 && r <= 32) mainProc.globalParam ("monstr")->setValueNotifyingHost (r == 30 ? 1.0f : r == 31 ? 0.75f : 0.5f);
                              if (r == 1) { metronomeOverlay->setVisible (true); metronomeOverlay->toFront (false); }
                              if (r == 2) { calibrationOverlay->setVisible (true); calibrationOverlay->toFront (false); }
                              if (r == 3)

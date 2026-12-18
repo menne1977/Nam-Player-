@@ -21,6 +21,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout TitanProcessor::createLayout
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "outband", 1 }, "Lautsprecher-Band am Ausgang", false));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "platzon", 1 }, "Platz-Weiche aktiv", false));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "inch", 1 }, "Eingangskanal", StringArray { "Links / 1", "Rechts / 2", "Summe" }, 0));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "monitor", 1 }, "Abhoer-Korrektur", StringArray { "Aus", "JBL 104", "DT 880", "Blackstar ID:Core 10", "Studio-Monitor", "Kopfhoerer", "Laptop" }, 0));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "monstr", 1 }, "Abhoer-Korrektur Staerke", NormalisableRange<float> (0.0f, 1.0f), 1.0f));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "dual", 1 }, "Dual-Kanal (Eingang A + B)", false));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "dcross", 1 }, "Cross (Eingang A/B mischen)", NormalisableRange<float> (0.0f, 1.0f), 0.0f));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "dvola", 1 }, "Pegel Kanal A", NormalisableRange<float> (-60.0f, 12.0f, 0.1f), 0.0f, AudioParameterFloatAttributes().withLabel ("dB")));
@@ -105,6 +107,8 @@ TitanProcessor::TitanProcessor (bool asChannelB)
     platzOnP = apvts.getRawParameterValue ("platzon");
     inChanP = apvts.getRawParameterValue ("inch");
     dualP = apvts.getRawParameterValue ("dual");
+    monitorP = apvts.getRawParameterValue ("monitor");
+    monStrP = apvts.getRawParameterValue ("monstr");
     dualCrossP = apvts.getRawParameterValue ("dcross");
     dualVolAP = apvts.getRawParameterValue ("dvola");
     dualVolBP = apvts.getRawParameterValue ("dvolb");
@@ -190,18 +194,26 @@ void TitanProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
         channelB->setPlayConfigDetails (2, 2, sampleRate, samplesPerBlock);
         channelB->prepareToPlay (sampleRate, samplesPerBlock);
     }
+    monitorEq.prepare (sampleRate);
+    autoTone.prepare (sampleRate);
 }
 
 void TitanProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     if (channelB != nullptr && dualP->load (std::memory_order_relaxed) >= 0.5f)
-    {
         processDual (buffer, midi);
-        return;
+    else
+    {
+        inputOverride = -1;
+        forceChannels = 0;
+        processEngine (buffer, midi);
     }
-    inputOverride = -1;
-    forceChannels = 0;
-    processEngine (buffer, midi);
+    // Auto-Klang und Abhoer-Korrektur ganz am Ausgang (nur Haupt-Prozessor)
+    if (! isB && buffer.getNumChannels() > 0)
+        autoTone.process (buffer.getWritePointer (0), buffer.getNumChannels() > 1 ? buffer.getWritePointer (1) : nullptr, buffer.getNumSamples());
+    if (! isB && buffer.getNumChannels() > 0)
+        monitorEq.process (buffer.getWritePointer (0), buffer.getNumChannels() > 1 ? buffer.getWritePointer (1) : nullptr,
+                           buffer.getNumSamples(), juce::roundToInt (monitorP->load (std::memory_order_relaxed)), monStrP->load (std::memory_order_relaxed));
 }
 
 // Dual-Betrieb: Eingang A (links) -> Kanal A, Eingang B (rechts) -> Kanal B. "Cross" mischt die beiden Eingaenge
@@ -941,6 +953,7 @@ void TitanProcessor::getStateInformation (juce::MemoryBlock& destData)
         pz.setProperty ("assignB", platzAssign[1], nullptr);
         root.appendChild (pz, nullptr);
     }
+    root.setProperty ("AutoTone", autoTone.toString(), nullptr);
     if (channelB != nullptr)
     {
         juce::MemoryBlock mb;
@@ -965,6 +978,7 @@ void TitanProcessor::restoreFromTree (const juce::ValueTree& root, bool)
         }
     }
     midiMapper.load (root.getChildWithName ("Midi"));
+    if (root.hasProperty ("AutoTone")) autoTone.fromString (root.getProperty ("AutoTone").toString());
     if (channelB != nullptr && root.hasProperty ("ChannelB"))
     {
         juce::MemoryBlock mb;
@@ -994,6 +1008,9 @@ void TitanProcessor::setStateInformation (const void* data, int sizeInBytes)
 // ============================================================================ Message-Thread
 void TitanProcessor::timerCallback()
 {
+    if (! isB && autoTone.consumeDone())
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, juce::String::fromUTF8 ("Auto-Klang"),
+            juce::String::fromUTF8 ("Fertig: Der Klang wurde an eine CD-ähnliche Kurve angepasst (max. ±6 dB). Im Menü Werkzeuge → Auto-Klang kannst du ihn aus- und einschalten oder neu messen."));
     chain.messageThreadTick();
     split->messageThreadTick();
     platzA.messageThreadTick();

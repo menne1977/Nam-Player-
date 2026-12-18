@@ -5,6 +5,7 @@
 #include "../Source/UI/UiSettings.h"
 #include "../Source/UI/Tone3000Window.h"
 #include "../Source/UI/BlockEditor.h"
+#include "../Source/DSP/IrBank.h"
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
 
@@ -191,6 +192,86 @@ int main (int argc, char** argv)
         if (auto* te = dynamic_cast<dtm::TitanEditor*> (ed.get())) te->testShow (0, "dual");
         if (auto* b = dynamic_cast<juce::Button*> (find (ed.get(), "KANAL A"))) if (b->onClick) b->onClick();
         save (*ed, "dual_a.png");
+    }
+
+    // ---- Abhoer-Korrektur: Rosa-Rauschen-aehnliches Signal, Pegel je Profil
+    {
+        for (int prof = 0; prof < 7; ++prof)
+        {
+            auto* mp = tp->globalParam ("monitor");
+            mp->setValueNotifyingHost (mp->convertTo0to1 ((float) prof));
+            juce::Random rnd (7);
+            juce::AudioBuffer<float> b (2, 256);
+            juce::MidiBuffer m;
+            float lo = 0, hi = 0, tot = 0; bool bad = false;
+            for (int k = 0; k < 80; ++k)
+            {
+                for (int i = 0; i < 256; ++i) { const float v = 0.1f * (rnd.nextFloat() - 0.5f); b.setSample (0, i, v); b.setSample (1, i, v); }
+                p->processBlock (b, m);
+                for (int i = 0; i < 256; ++i) if (! std::isfinite (b.getSample (0, i))) bad = true;
+                if (k > 40) tot += b.getRMSLevel (0, 0, 256);
+            }
+            juce::Logger::writeToLog ("MONITOR " + juce::String (dtm::MonitorEq::profileName (prof)) + " Pegel " + juce::String (tot, 3) + (bad ? " NAN!" : " ok"));
+            juce::ignoreUnused (lo, hi);
+        }
+        tp->globalParam ("monitor")->setValueNotifyingHost (0.0f);
+    }
+
+    // ---- Auto-Klang: dunkles Signal messen, Ausgleich muss Hoehen/Mitten anheben
+    {
+        auto& at = tp->getAutoTone();
+        at.clear();
+        at.startMeasure (3.0f);
+        juce::Random rnd (3);
+        juce::AudioBuffer<float> b (2, 256);
+        juce::MidiBuffer m;
+        float lp = 0.0f;
+        for (int k = 0; k < 2000 && at.isMeasuring(); ++k)
+        {
+            for (int i = 0; i < 256; ++i) { lp += 0.05f * ((rnd.nextFloat() - 0.5f) * 0.6f - lp); b.setSample (0, i, lp); b.setSample (1, i, lp); }
+            p->processBlock (b, m);
+        }
+        juce::Logger::writeToLog ("AUTOTON " + at.toString() + (at.isEnabled() ? " an" : " AUS"));
+        at.clear();
+    }
+
+    // ---- IR-Pegel: sehr leise und sehr laute Impulsantwort muessen aehnlich laut herauskommen
+    {
+        for (float amp : { 0.003f, 0.05f, 0.9f })
+        {
+            const auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("test_ir.wav");
+            f.deleteFile();
+            {
+                juce::WavAudioFormat wav;
+                std::unique_ptr<juce::FileOutputStream> os (f.createOutputStream());
+                std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os.get(), 48000.0, 1, 24, {}, 0));
+                if (w != nullptr)
+                {
+                    os.release();
+                    juce::Random r (5);
+                    juce::AudioBuffer<float> ir (1, 2048);
+                    for (int i = 0; i < 2048; ++i) ir.setSample (0, i, amp * (r.nextFloat() - 0.5f) * std::exp (-(float) i / 300.0f));
+                    w->writeFromAudioSampleBuffer (ir, 0, 2048);
+                }
+            }
+            dtm::IrBank bank;
+            bank.prepare (48000.0, 256);
+            juce::String err;
+            bank.loadIR (0, f, err);
+            for (int w = 0; w < 30; ++w) { juce::Thread::sleep (50); }
+            float real[dtm::IrBank::kNumParams] = {};
+            real[dtm::IrBank::pLowCut] = 20.0f; real[dtm::IrBank::pHighCut] = 20000.0f;
+            juce::Random rnd (9);
+            std::vector<float> in (256), oL (256), oR (256);
+            double ein = 0, eout = 0;
+            for (int k = 0; k < 120; ++k)
+            {
+                for (auto& v : in) v = 0.2f * (rnd.nextFloat() - 0.5f);
+                bank.process (in.data(), oL.data(), oR.data(), 256, real);
+                if (k > 40) for (int i = 0; i < 256; ++i) { ein += in[(size_t) i] * in[(size_t) i]; eout += oL[(size_t) i] * oL[(size_t) i]; }
+            }
+            juce::Logger::writeToLog ("IRPEGEL Amplitude " + juce::String (amp, 3) + " -> " + juce::String (10.0 * std::log10 (eout / ein + 1e-20), 1) + " dB");
+        }
     }
 
     ed->setSize (640, 460);

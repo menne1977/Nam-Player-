@@ -1,6 +1,8 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "Core/Chain.h"
+#include "DSP/MonitorEq.h"
+#include "DSP/AutoTone.h"
 #include "Core/SplitRack.h"
 #include "Core/MidiMapper.h"
 #include "Core/PresetManager.h"
@@ -49,6 +51,7 @@ public:
     // Bei "Dual" bekommt A den linken Eingang (Eingang A), B den rechten (Eingang B); "Cross" mischt beide Eingaenge.
     TitanProcessor* getChannelB() const { return channelB.get(); }
     bool isChannelBEngine() const { return isB; }
+    AutoTone& getAutoTone() { return autoTone; }
     bool isDual() const { return dualP != nullptr && dualP->load() >= 0.5f; }
 
     // ---------------------------------------------------------------- Kette (Message-Thread)
@@ -191,6 +194,10 @@ private:
     int forceChannels = 0;        // > 0: Anzahl Kanaele des uebergebenen Puffers (statt Host-Bus)
     double extBpm = 0.0;          // Tempo vom Host (nur fuer Kanal B)
     bool extBpmValid = false;
+    std::atomic<float>* monitorP = nullptr;
+    std::atomic<float>* monStrP = nullptr;
+    MonitorEq monitorEq;
+    AutoTone autoTone;
     juce::AudioBuffer<float> dualBufA, dualBufB;
     juce::MidiBuffer emptyMidi;
     std::atomic<float>* exp1P = nullptr;
