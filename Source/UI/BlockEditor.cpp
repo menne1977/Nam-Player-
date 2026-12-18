@@ -1,4 +1,6 @@
 #include "BlockEditor.h"
+#include "Tips.h"
+
 #include "ChainView.h"
 #include "FileStep.h"
 #include "PluginManagerWindow.h"
@@ -372,6 +374,8 @@ BlockEditor::BlockEditor (TitanProcessor& p) : proc (p), graph (p)
     windowButton.setTooltip (juce::String::fromUTF8 ("Öffnet die echte Oberfläche des geladenen VST-Plugins"));
     powerButton.setTooltip ("Block ein/aus");
     startTimerHz (8);
+    addButton.setTooltip (juce::String::fromUTF8 ("Baustein in diesen leeren Platz einfügen"));
+    loadButton.setTooltip (juce::String::fromUTF8 ("Eine Datei laden (NAM-Modell, Box oder Plugin)"));
 }
 
 void BlockEditor::setSlot (int s)

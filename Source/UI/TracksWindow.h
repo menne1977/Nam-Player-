@@ -1,4 +1,5 @@
 #pragma once
+#include "Tips.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "../PluginProcessor.h"
 #include "../Core/SpaceAssistant.h"
@@ -122,5 +123,7 @@ class TracksWindow : public juce::DocumentWindow
 public:
     explicit TracksWindow (TitanProcessor& p);
     void closeButtonPressed() override { setVisible (false); }
+private:
+    Tips::RaiseOnClick raise { *this };
 };
 } // namespace dtm

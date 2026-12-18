@@ -21,6 +21,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout TitanProcessor::createLayout
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "outband", 1 }, "Lautsprecher-Band am Ausgang", false));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "platzon", 1 }, "Platz-Weiche aktiv", false));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "inch", 1 }, "Eingangskanal", StringArray { "Links / 1", "Rechts / 2", "Summe" }, 0));
+    layout.add (std::make_unique<AudioParameterBool> (ParameterID { "dual", 1 }, "Dual-Kanal (Eingang A + B)", false));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "dcross", 1 }, "Cross (Eingang A/B mischen)", NormalisableRange<float> (0.0f, 1.0f), 0.0f));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "dvola", 1 }, "Pegel Kanal A", NormalisableRange<float> (-60.0f, 12.0f, 0.1f), 0.0f, AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "dvolb", 1 }, "Pegel Kanal B", NormalisableRange<float> (-60.0f, 12.0f, 0.1f), 0.0f, AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "dout", 1 }, "Dual-Ausgang", StringArray { "Summe (beide links+rechts)", "A links / B rechts" }, 0));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "exp1", 1 }, "Expression 1", NormalisableRange<float> (0.0f, 1.0f), 0.5f));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "exp2", 1 }, "Expression 2", NormalisableRange<float> (0.0f, 1.0f), 1.0f));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "tuner", 1 }, "Stimmgeraet", false));
@@ -66,11 +71,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout TitanProcessor::createLayout
 }
 
 // ============================================================================ Konstruktion
-TitanProcessor::TitanProcessor()
+TitanProcessor::TitanProcessor (bool asChannelB)
     : AudioProcessor (BusesProperties()
                           .withInput ("Eingang", juce::AudioChannelSet::stereo(), true)
                           .withOutput ("Ausgang", juce::AudioChannelSet::stereo(), true)),
-      apvts (*this, nullptr, "DTMTitan", createLayout (this))
+      apvts (*this, nullptr, "DTMTitan", createLayout (this)),
+      isB (asChannelB)
 {
     for (auto& a : slotTypeAtomic) a.store (0);
     NamBlock::loadGlobalSettings(); // Interface-Bezugspegel fuer "Pegel aus Modell"
@@ -98,6 +104,11 @@ TitanProcessor::TitanProcessor()
     outBandP = apvts.getRawParameterValue ("outband");
     platzOnP = apvts.getRawParameterValue ("platzon");
     inChanP = apvts.getRawParameterValue ("inch");
+    dualP = apvts.getRawParameterValue ("dual");
+    dualCrossP = apvts.getRawParameterValue ("dcross");
+    dualVolAP = apvts.getRawParameterValue ("dvola");
+    dualVolBP = apvts.getRawParameterValue ("dvolb");
+    dualOutP = apvts.getRawParameterValue ("dout");
     exp1P = apvts.getRawParameterValue ("exp1");
     exp2P = apvts.getRawParameterValue ("exp2");
     tunerP = apvts.getRawParameterValue ("tuner");
@@ -118,6 +129,9 @@ TitanProcessor::TitanProcessor()
     const int start = juce::jmax (0, presets.indexOfName ("1 Spur: NAM + Box"));
     loadPreset (start);
     presetDirty = false;
+    dualBufA.setSize (2, kChunk);
+    dualBufB.setSize (2, kChunk);
+    if (! isB) channelB = std::make_unique<TitanProcessor> (true);   // zweiter Kanal fuer Dual-Betrieb
     startTimerHz (30);
 }
 
@@ -171,12 +185,108 @@ void TitanProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     muteGain = 0.0f;
     muteHoldSamples.store ((int) (0.05 * sampleRate));
     everPrepared = true;
+    if (channelB != nullptr)
+    {
+        channelB->setPlayConfigDetails (2, 2, sampleRate, samplesPerBlock);
+        channelB->prepareToPlay (sampleRate, samplesPerBlock);
+    }
 }
 
 void TitanProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
+    if (channelB != nullptr && dualP->load (std::memory_order_relaxed) >= 0.5f)
+    {
+        processDual (buffer, midi);
+        return;
+    }
+    inputOverride = -1;
+    forceChannels = 0;
+    processEngine (buffer, midi);
+}
+
+// Dual-Betrieb: Eingang A (links) -> Kanal A, Eingang B (rechts) -> Kanal B. "Cross" mischt die beiden Eingaenge
+// (0 = getrennt, 1 = beide Kanaele bekommen die Summe). Am Ende werden beide Kanaele gemischt.
+void TitanProcessor::processDual (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
     juce::ScopedNoDenormals noDenormals;
     const int numIn = getTotalNumInputChannels(), numOut = getTotalNumOutputChannels();
+    const int total = buffer.getNumSamples();
+    const float* inL = numIn > 0 ? buffer.getReadPointer (0) : nullptr;
+    const float* inR = numIn > 1 ? buffer.getReadPointer (1) : inL;
+    float* outL = numOut > 0 ? buffer.getWritePointer (0) : nullptr;
+    float* outR = numOut > 1 ? buffer.getWritePointer (1) : nullptr;
+
+    const float cross = juce::jlimit (0.0f, 1.0f, dualCrossP->load());
+    const float norm = 1.0f / (1.0f + cross);
+    const float gA = juce::Decibels::decibelsToGain (dualVolAP->load(), -59.0f);
+    const float gB = juce::Decibels::decibelsToGain (dualVolBP->load(), -59.0f);
+    const bool split = dualOutP->load() >= 0.5f;
+
+    if (auto* ph = getPlayHead())
+        if (auto pos = ph->getPosition())
+            if (auto bpm = pos->getBpm()) { channelB->extBpm = *bpm; channelB->extBpmValid = true; }
+
+    for (int pos = 0; pos < total; pos += kChunk)
+    {
+        const int n = juce::jmin (kChunk, total - pos);
+        float* a0 = dualBufA.getWritePointer (0);
+        float* a1 = dualBufA.getWritePointer (1);
+        float* b0 = dualBufB.getWritePointer (0);
+        float* b1 = dualBufB.getWritePointer (1);
+        for (int i = 0; i < n; ++i)
+        {
+            const float l = inL != nullptr ? inL[pos + i] : 0.0f;
+            const float r = inR != nullptr ? inR[pos + i] : 0.0f;
+            a0[i] = a1[i] = (l + cross * r) * norm;
+            b0[i] = b1[i] = (r + cross * l) * norm;
+        }
+        juce::AudioBuffer<float> viewA (dualBufA.getArrayOfWritePointers(), 2, n);
+        juce::AudioBuffer<float> viewB (dualBufB.getArrayOfWritePointers(), 2, n);
+
+        inputOverride = 0;  forceChannels = 2;
+        channelB->inputOverride = 0;  channelB->forceChannels = 2;
+        // MIDI (Pedale, Programmwechsel) gehoert zu Kanal A; nur beim ersten Teilstueck uebergeben
+        if (pos > 0) midi.clear();
+        processEngine (viewA, midi);
+        channelB->processEngine (viewB, emptyMidi);
+
+        for (int i = 0; i < n; ++i)
+        {
+            float l, r;
+            if (split)
+            {
+                l = gA * 0.5f * (a0[i] + a1[i]);
+                r = gB * 0.5f * (b0[i] + b1[i]);
+            }
+            else
+            {
+                l = gA * a0[i] + gB * b0[i];
+                r = gA * a1[i] + gB * b1[i];
+            }
+            if (! std::isfinite (l) || ! std::isfinite (r)) l = r = 0.0f;
+            auto soft = [] (float v) noexcept
+            {
+                const float a = std::abs (v);
+                if (a <= 0.9f) return v;
+                const float y = 0.9f + 0.1f * fastTanh ((a - 0.9f) / 0.1f);
+                return v < 0.0f ? -y : y;
+            };
+            l = soft (l);
+            r = soft (r);
+            if (outL != nullptr && outR != nullptr) { outL[pos + i] = l; outR[pos + i] = r; }
+            else if (outL != nullptr) outL[pos + i] = 0.5f * (l + r);
+        }
+    }
+    for (int c = 2; c < numOut; ++c) buffer.clear (c, 0, total);
+    forceChannels = 0;
+    inputOverride = -1;
+}
+
+void TitanProcessor::processEngine (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    juce::ScopedNoDenormals noDenormals;
+    const int numIn = forceChannels > 0 ? forceChannels : getTotalNumInputChannels();
+    const int numOut = forceChannels > 0 ? forceChannels : getTotalNumOutputChannels();
     const int total = buffer.getNumSamples();
 
     midiMapper.process (midi);
@@ -187,10 +297,12 @@ void TitanProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     if (auto* ph = getPlayHead())
         if (auto pos = ph->getPosition())
             if (auto bpm = pos->getBpm()) { ctx.bpm = *bpm; ctx.bpmValid = true; }
+    if (! ctx.bpmValid && extBpmValid) { ctx.bpm = extBpm; ctx.bpmValid = true; }
 
     inGainS.setTargetValue (juce::Decibels::decibelsToGain (inGainP->load()));
     outGainS.setTargetValue (juce::Decibels::decibelsToGain (outGainP->load()));
     int inSel = (int) inChanP->load();
+    if (inputOverride >= 0) inSel = inputOverride;                                  // Dual-Kanal: fester Eingang
     if (const int recSel = tracks.recordingInput(); recSel >= 0) inSel = recSel;   // aufnehmende Spur bestimmt den Eingang
     const bool tunerOn = tunerP->load() >= 0.5f;
     const bool tunerMute = tunerOn && tunerMuteP->load() >= 0.5f;
@@ -222,7 +334,7 @@ void TitanProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
             inPk = std::max (inPk, std::abs (x));
             L[i] = x * inGainS.getNextValue();
         }
-        if (platzOnP->load (std::memory_order_relaxed) > 0.5f)
+        if (inputOverride < 0 && platzOnP->load (std::memory_order_relaxed) > 0.5f)
         {
             // Platz-Weiche: Eingang A (links) durch Kurve A, Eingang B (rechts) durch Kurve B, danach summiert
             for (int i = 0; i < n; ++i)
@@ -829,6 +941,12 @@ void TitanProcessor::getStateInformation (juce::MemoryBlock& destData)
         pz.setProperty ("assignB", platzAssign[1], nullptr);
         root.appendChild (pz, nullptr);
     }
+    if (channelB != nullptr)
+    {
+        juce::MemoryBlock mb;
+        channelB->getStateInformation (mb);
+        root.setProperty ("ChannelB", mb.toBase64Encoding(), nullptr);
+    }
     if (auto xml = root.createXml()) copyXmlToBinary (*xml, destData);
 }
 
@@ -847,6 +965,12 @@ void TitanProcessor::restoreFromTree (const juce::ValueTree& root, bool)
         }
     }
     midiMapper.load (root.getChildWithName ("Midi"));
+    if (channelB != nullptr && root.hasProperty ("ChannelB"))
+    {
+        juce::MemoryBlock mb;
+        if (mb.fromBase64Encoding (root.getProperty ("ChannelB").toString()) && mb.getSize() > 0)
+            channelB->setStateInformation (mb.getData(), mb.getSize());
+    }
     currentPreset = juce::jlimit (0, juce::jmax (0, presets.size() - 1), (int) root.getProperty ("presetIndex", 0));
     presetDirty = (bool) root.getProperty ("dirty", false);
     sendChangeMessage();

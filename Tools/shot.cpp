@@ -11,6 +11,7 @@ juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
+    juce::Logger::setCurrentLogger (nullptr);
     const juce::File outDir (argc > 1 ? argv[1] : "/tmp/shots");
     outDir.createDirectory();
     std::unique_ptr<juce::AudioProcessor> p (createPluginFilter());
@@ -140,6 +141,56 @@ int main (int argc, char** argv)
         if (auto* tb = dynamic_cast<juce::Button*> (find (ed.get(), "BLOCK"))) if (tb->onClick) tb->onClick();
         if (auto* be = findBE (ed.get())) { be->setVisible (true); be->setSlot (0); be->rebuild (true); }
         save (*ed, "vst_block.png");
+    }
+
+
+    // ---- Dual-Kanal: Signal nur links -> nur Kanal A; nur rechts -> nur Kanal B; Cross mischt
+    {
+        auto rms = [] (const juce::AudioBuffer<float>& b, int ch) { return b.getRMSLevel (ch, 0, b.getNumSamples()); };
+        auto run = [&] (float l, float r, float& oL, float& oR)
+        {
+            juce::AudioBuffer<float> b (2, 256);
+            juce::MidiBuffer m;
+            oL = oR = 0.0f;
+            for (int k = 0; k < 120; ++k)
+            {
+                for (int i = 0; i < 256; ++i)
+                {
+                    const float v = std::sin (0.06f * (float) (k * 256 + i));
+                    b.setSample (0, i, l * v); b.setSample (1, i, r * v);
+                }
+                p->processBlock (b, m);
+                if (k > 60) { oL = std::max (oL, rms (b, 0)); oR = std::max (oR, rms (b, 1)); }
+            }
+        };
+        float a, c;
+        tp->globalParam ("dual")->setValueNotifyingHost (1.0f);
+        tp->globalParam ("dout")->setValueNotifyingHost (1.0f);   // A links / B rechts
+        run (0.3f, 0.0f, a, c);  juce::Logger::writeToLog (juce::String ("DUAL nur links : L ") + juce::String (a, 4) + "  R " + juce::String (c, 4));
+        run (0.0f, 0.3f, a, c);  juce::Logger::writeToLog (juce::String ("DUAL nur rechts: L ") + juce::String (a, 4) + "  R " + juce::String (c, 4));
+        tp->globalParam ("dcross")->setValueNotifyingHost (1.0f);
+        run (0.3f, 0.0f, a, c);  juce::Logger::writeToLog (juce::String ("DUAL Cross=1 nur links : L ") + juce::String (a, 4) + "  R " + juce::String (c, 4));
+        tp->globalParam ("dcross")->setValueNotifyingHost (0.0f);
+        tp->globalParam ("dout")->setValueNotifyingHost (0.0f);   // Summe
+        run (0.3f, 0.3f, a, c);  juce::Logger::writeToLog (juce::String ("DUAL Summe beide: L ") + juce::String (a, 4) + "  R " + juce::String (c, 4));
+        tp->globalParam ("dual")->setValueNotifyingHost (0.0f);
+        run (0.3f, 0.0f, a, c);  juce::Logger::writeToLog (juce::String ("Dual AUS nur links: L ") + juce::String (a, 4) + "  R " + juce::String (c, 4));
+
+        // Zustand: speichern und wieder laden (Kanal B muss mitkommen)
+        tp->getChannelB()->loadPreset (juce::jmin (3, tp->getChannelB()->getPresets().size() - 1));
+        const auto nameB = tp->getChannelB()->getCurrentPresetName();
+        tp->globalParam ("dual")->setValueNotifyingHost (1.0f);
+        juce::MemoryBlock mb;
+        tp->getStateInformation (mb);
+        tp->getChannelB()->loadPreset (0);
+        tp->setStateInformation (mb.getData(), (int) mb.getSize());
+        tp->pumpMessageThread();
+        juce::Logger::writeToLog ("DUAL Zustand Kanal B vorher '" + nameB + "' nachher '" + tp->getChannelB()->getCurrentPresetName() + "', dual=" + juce::String (tp->isDual() ? 1 : 0));
+        if (auto* te = dynamic_cast<dtm::TitanEditor*> (ed.get())) te->testShow (0, "kanalb");
+        save (*ed, "dual_b.png");
+        if (auto* te = dynamic_cast<dtm::TitanEditor*> (ed.get())) te->testShow (0, "dual");
+        if (auto* b = dynamic_cast<juce::Button*> (find (ed.get(), "KANAL A"))) if (b->onClick) b->onClick();
+        save (*ed, "dual_a.png");
     }
 
     ed->setSize (640, 460);

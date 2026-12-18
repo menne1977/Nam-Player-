@@ -11,6 +11,7 @@
 #include "UI/Overlays.h"
 #include "UI/BackingWindow.h"
 #include "UI/TracksWindow.h"
+#include "UI/Tips.h"
 
 namespace dtm
 {
@@ -29,11 +30,13 @@ public:
     void testShow (int slot, const juce::String& overlay)
     {
         selectSlot (slot);
-        if (overlay == "tuner") { proc.globalParam ("tuner")->setValueNotifyingHost (1.0f); tunerOverlay.setVisible (true); }
-        if (overlay == "midi") { midiOverlay.refreshList(); midiOverlay.setVisible (true); }
-        if (overlay == "save") saveOverlay.show();
-        if (overlay == "metronome") metronomeOverlay.setVisible (true);
-        if (overlay == "calib") calibrationOverlay.setVisible (true);
+        if (overlay == "tuner") { act->globalParam ("tuner")->setValueNotifyingHost (1.0f); tunerOverlay->setVisible (true); }
+        if (overlay == "midi") { midiOverlay->refreshList(); midiOverlay->setVisible (true); }
+        if (overlay == "save") saveOverlay->show();
+        if (overlay == "metronome") metronomeOverlay->setVisible (true);
+        if (overlay == "calib") calibrationOverlay->setVisible (true);
+        if (overlay == "dual") { mainProc.globalParam ("dual")->setValueNotifyingHost (1.0f); refreshDualButtons(); }
+        if (overlay == "kanalb") { mainProc.globalParam ("dual")->setValueNotifyingHost (1.0f); refreshDualButtons(); showChannel (1); }
     }
 
     void refreshColoursForTest() { refreshColours(); }
@@ -42,13 +45,21 @@ private:
     void timerCallback() override;
     void selectSlot (int s);
 
-    TitanProcessor& proc;
+    // Dual-Kanal: mainProc = Kanal A (Host-Prozessor), act = der Kanal, der gerade angezeigt/bearbeitet wird
+    TitanProcessor& mainProc;
+    TitanProcessor* act = nullptr;
+    void attach (TitanProcessor& p);
+    void showChannel (int ch);
+    void refreshDualButtons();
+    void showMixPanel();
+    std::unique_ptr<Tips::RaiseOnClick> raiseOnClick;
+    juce::TextButton dualButton { "DUAL-KANAL" }, chanAButton { "KANAL A" }, chanBButton { "KANAL B" }, mixButton { juce::String::fromUTF8 ("CROSS / PEGEL  ▾") };
     juce::SharedResourcePointer<TitanLookAndFeel> lnf;
     juce::Component root;
-    HeaderBar header;
-    ChainView chain;
-    BlockEditor blockEditor;
-    SplitView splitPanel;
+    std::unique_ptr<HeaderBar> header;
+    std::unique_ptr<ChainView> chain;
+    std::unique_ptr<BlockEditor> blockEditor;
+    std::unique_ptr<SplitView> splitPanel;
     juce::TextButton t3kButton { "TONE3000" };
     juce::TextButton viewButton { juce::String::fromUTF8 ("ANSICHT  ·  FARBEN  ▾") };
     NamSplash splash;
@@ -61,11 +72,11 @@ private:
     void showTab (int tab);
     int currentTab = 0;
     juce::uint32 shownColours[4] { Theme::accent.getARGB(), Theme::laneA.getARGB(), Theme::laneB.getARGB(), Theme::laneC.getARGB() };
-    TunerOverlay tunerOverlay;
-    MidiOverlay midiOverlay;
-    MetronomeOverlay metronomeOverlay;
-    CalibrationOverlay calibrationOverlay;
-    SaveOverlay saveOverlay;
+    std::unique_ptr<TunerOverlay> tunerOverlay;
+    std::unique_ptr<MidiOverlay> midiOverlay;
+    std::unique_ptr<MetronomeOverlay> metronomeOverlay;
+    std::unique_ptr<CalibrationOverlay> calibrationOverlay;
+    std::unique_ptr<SaveOverlay> saveOverlay;
     std::unique_ptr<juce::TooltipWindow> tooltips;
     std::unique_ptr<BackingWindow> backingWindow;
     std::unique_ptr<TracksWindow> tracksWindow;

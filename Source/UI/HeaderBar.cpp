@@ -1,4 +1,6 @@
 #include "HeaderBar.h"
+#include "Tips.h"
+
 
 namespace dtm
 {
@@ -87,6 +89,7 @@ HeaderBar::HeaderBar (TitanProcessor& p) : proc (p)
     addAndMakeVisible (inMeter);
     addAndMakeVisible (outMeter);
     refresh();
+    Tips::apply (*this);
 }
 
 void HeaderBar::step (int d)

@@ -17,7 +17,7 @@ class TitanProcessor : public juce::AudioProcessor,
                        private juce::AsyncUpdater
 {
 public:
-    TitanProcessor();
+    explicit TitanProcessor (bool asChannelB = false);   // asChannelB: interner zweiter Kanal (Dual-Kanal), nicht vom Host gesehen
     ~TitanProcessor() override;
 
     // AudioProcessor
@@ -43,6 +43,13 @@ public:
 
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
+
+    // ---------------------------------------------------------------- Dual-Kanal
+    // Kanal A = dieser Prozessor, Kanal B = vollstaendiger zweiter Prozessor im Inneren.
+    // Bei "Dual" bekommt A den linken Eingang (Eingang A), B den rechten (Eingang B); "Cross" mischt beide Eingaenge.
+    TitanProcessor* getChannelB() const { return channelB.get(); }
+    bool isChannelBEngine() const { return isB; }
+    bool isDual() const { return dualP != nullptr && dualP->load() >= 0.5f; }
 
     // ---------------------------------------------------------------- Kette (Message-Thread)
     BlockType getSlotType (int slot) const { return slotTypes[(size_t) slot]; }
@@ -147,6 +154,8 @@ private:
     void markSlotReady (int slot, bool ready) { slotParams[(size_t) slot].ready.store (ready); }
     void restoreFromTree (const juce::ValueTree& root, bool fromPreset);
     void updateHostDisplay();
+    void processEngine (juce::AudioBuffer<float>&, juce::MidiBuffer&);    // ein Kanal komplett (Eingang -> Kette -> Ausgang)
+    void processDual (juce::AudioBuffer<float>&, juce::MidiBuffer&);      // A + B + Cross + Mischung
 
     juce::AudioProcessorValueTreeState apvts;
     Chain chain;
@@ -170,6 +179,20 @@ private:
     void restorePlatz (const juce::ValueTree& root);
     void initMatchEq (MatchEQBlock& b);
     std::atomic<float>* inChanP = nullptr;
+    // Dual-Kanal
+    bool isB = false;
+    std::unique_ptr<TitanProcessor> channelB;
+    std::atomic<float>* dualP = nullptr;
+    std::atomic<float>* dualCrossP = nullptr;
+    std::atomic<float>* dualVolAP = nullptr;
+    std::atomic<float>* dualVolBP = nullptr;
+    std::atomic<float>* dualOutP = nullptr;
+    int inputOverride = -1;       // >= 0: dieser Kanal benutzt fest Eingang 0/1 (Audio-Thread)
+    int forceChannels = 0;        // > 0: Anzahl Kanaele des uebergebenen Puffers (statt Host-Bus)
+    double extBpm = 0.0;          // Tempo vom Host (nur fuer Kanal B)
+    bool extBpmValid = false;
+    juce::AudioBuffer<float> dualBufA, dualBufB;
+    juce::MidiBuffer emptyMidi;
     std::atomic<float>* exp1P = nullptr;
     std::atomic<float>* exp2P = nullptr;
     std::atomic<float>* tunerP = nullptr;

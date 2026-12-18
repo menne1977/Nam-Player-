@@ -312,3 +312,11 @@ Jedes Bild ist freiwillig. `"deckkraft"` (0 bis 1) legt fest, wie stark die Flä
 - **Fehler behoben:** Airwindows „Punchy Guitar“ gab ungültige Werte aus (Stille/Krach).
 - **Regler-Prüfung** (`Tools/effcheck.cpp`, nur Entwicklung): misst bei jedem Effekt, ob jeder Regler hörbar etwas ändert,
   und mit `--hall` wie „metallisch“ die Hall-Typen klingen.
+
+## Version 2.0 – Dual-Kanal, TONE3000-Ordner, Hilfetexte
+
+- **Dual-Kanal** (Leiste unter der Kette): „DUAL-KANAL“ einschalten. Eingang A (links) läuft durch Kanal A, Eingang B (rechts) durch Kanal B – jeder Kanal hat eigene Kette, Split-Rack, Presets und Einstellungen. Mit „KANAL A / KANAL B“ wählst du, welchen du bearbeitest. „CROSS / PEGEL“: Cross mischt die Eingänge (0 = getrennt, 1 = beide hören die Summe), Pegel je Kanal, Ausgang „Summe“ oder „A links / B rechts“.
+- Beide Kanäle werden mit dem Projekt gespeichert. Host-Automation und MIDI gelten für Kanal A.
+- **TONE3000-Ordner**: gespeichert wird jetzt in `TONE3000 / Gitarre oder Bass / Art (Verstärker, Pedale, Full Rig, Boxen …) / Titel`. Bass wird am Namen erkannt, per „Ablage“ unten lässt sich Gitarre/Bass fest wählen. Ältere Ordner werden weiter gefunden.
+- **Hilfetexte**: Maus auf einen Knopf, Regler oder ein Feld halten zeigt, was er macht.
+- Fenster (TONE3000, Spuren, Backing, VST) kommen per Klick nach vorn, VST-Fenster sind nicht mehr „immer oben“.

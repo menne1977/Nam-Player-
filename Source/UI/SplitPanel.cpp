@@ -1,4 +1,6 @@
 #include "SplitPanel.h"
+#include "Tips.h"
+
 #include "FileStep.h"
 
 namespace dtm

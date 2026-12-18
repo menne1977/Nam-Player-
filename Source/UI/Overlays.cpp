@@ -1,4 +1,6 @@
 #include "Overlays.h"
+#include "Tips.h"
+
 #include "../DSP/NamBlock.h"
 
 namespace dtm
@@ -40,6 +42,7 @@ TunerOverlay::TunerOverlay (TitanProcessor& p) : Overlay (640, 340), proc (p)
     mute.onClick = [this] { muteAttach->setValueAsCompleteGesture (mute.getToggleState() ? 1.0f : 0.0f); };
     muteAttach->sendInitialUpdate();
     close.onClick = [this] { if (onClose) onClose(); };
+    Tips::apply (*this);
 }
 
 void TunerOverlay::visibilityChanged()
@@ -193,6 +196,11 @@ MidiOverlay::MidiOverlay (TitanProcessor& p) : Overlay (760, 560), proc (p)
     addAndMakeVisible (view);
     refreshList();
     startTimerHz (10);
+    Tips::set (channel, "MIDI-Kanal, auf dem der Fußcontroller sendet");
+    Tips::set (offset, "Verschiebung der Preset-Nummern bei Program Change");
+    Tips::set (exp1, "Expression-Pedal 1 (Anzeige und Testwert)");
+    Tips::set (exp2, "Expression-Pedal 2 (Anzeige und Testwert)");
+    Tips::apply (*this);
 }
 
 juce::String MidiOverlay::paramLabel (int index) const
@@ -315,6 +323,9 @@ SaveOverlay::SaveOverlay (TitanProcessor& p) : Overlay (520, 210), proc (p)
     cancel.onClick = [this] { if (onClose) onClose(); };
     addAndMakeVisible (ok);
     addAndMakeVisible (cancel);
+    Tips::set (name, "Name des neuen Presets");
+    ok.setTooltip (juce::String::fromUTF8 ("Preset unter diesem Namen speichern"));
+    Tips::apply (*this);
 }
 
 void SaveOverlay::show()
@@ -401,6 +412,13 @@ MetronomeOverlay::MetronomeOverlay (TitanProcessor& p) : Overlay (600, 470), pro
     animBox.setSelectedId (gMetroAnim + 1, juce::dontSendNotification);
     animBox.onChange = [this] { gMetroAnim = animBox.getSelectedId() - 1; };
     for (auto* c : std::initializer_list<juce::Component*> { &bpm, &volume, &startBtn, &tapBtn, &close, &beatsBox, &animBox, &nodRateBox, &nodAmtBox }) addAndMakeVisible (c);
+    Tips::set (bpm, "Tempo in Schlägen pro Minute");
+    Tips::set (volume, "Lautstärke des Klicks");
+    Tips::set (beatsBox, "Schläge pro Takt (der erste wird betont)");
+    Tips::set (animBox, "Wie der Takt angezeigt wird (Pendel, Blinken …)");
+    Tips::set (nodRateBox, "Geschwindigkeit der Nick-Bewegung in der Anzeige");
+    Tips::set (nodAmtBox, "Stärke der Nick-Bewegung in der Anzeige");
+    Tips::apply (*this);
 }
 
 void MetronomeOverlay::visibilityChanged()
@@ -753,6 +771,7 @@ CalibrationOverlay::CalibrationOverlay (TitanProcessor& p) : Overlay (680, 500),
     resetBtn.onClick = [this] { hold = -80.0f; holdTicks = 0; proc.resetPeaks(); };
     close.onClick = [this] { if (onClose) onClose(); };
     for (auto* c : std::initializer_list<juce::Component*> { &testBtn, &resetBtn, &close }) addAndMakeVisible (c);
+    Tips::apply (*this);
 }
 
 void CalibrationOverlay::visibilityChanged()

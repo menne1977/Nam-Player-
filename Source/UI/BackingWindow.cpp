@@ -1,4 +1,6 @@
 #include "BackingWindow.h"
+#include "Tips.h"
+
 
 namespace dtm
 {
@@ -97,6 +99,9 @@ BackingPanel::BackingPanel (TitanProcessor& p) : proc (p)
        #endif
     );
     startTimerHz (10);
+    Tips::set (position, "Position im Track – ziehen zum Springen");
+    Tips::set (urlField, "YouTube-Link einfügen oder Suchbegriff eintippen, dann „Laden“");
+    Tips::apply (*this);
 }
 
 BackingPanel::~BackingPanel() = default;

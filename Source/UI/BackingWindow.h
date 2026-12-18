@@ -1,4 +1,5 @@
 #pragma once
+#include "Tips.h"
 #include <juce_gui_extra/juce_gui_extra.h>
 #include "../PluginProcessor.h"
 #include "LookAndFeel.h"
@@ -44,5 +45,7 @@ class BackingWindow : public juce::DocumentWindow
 public:
     explicit BackingWindow (TitanProcessor& p);
     void closeButtonPressed() override { setVisible (false); }
+private:
+    Tips::RaiseOnClick raise { *this };
 };
 } // namespace dtm

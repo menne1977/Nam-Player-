@@ -4,22 +4,18 @@
 #include "UI/PluginManagerWindow.h"
 #include "UI/UiSettings.h"
 #include "UI/ColourWindow.h"
+#include "UI/Tips.h"
 
 namespace dtm
 {
 TitanEditor::TitanEditor (TitanProcessor& p)
-    : AudioProcessorEditor (p), proc (p), header (p), chain (p), blockEditor (p), splitPanel (p),
-      tunerOverlay (p), midiOverlay (p), metronomeOverlay (p), calibrationOverlay (p), saveOverlay (p)
+    : AudioProcessorEditor (p), mainProc (p)
 {
     setLookAndFeel (&lnf.get());
     juce::LookAndFeel::setDefaultLookAndFeel (&lnf.get()); // auch Standalone-Dialoge dunkel
 
     addAndMakeVisible (root);
     root.getProperties().set ("skinRoot", true);   // fuer Design-Bilder (Lage der Flaechen im Fenster)
-    root.addAndMakeVisible (header);
-    root.addAndMakeVisible (chain);
-    root.addAndMakeVisible (blockEditor);
-    root.addChildComponent (splitPanel);
     root.addAndMakeVisible (tabBlock);
     root.addAndMakeVisible (tabSplit);
     for (auto* b : { &tabBlock, &tabSplit }) { b->setClickingTogglesState (false); b->getProperties().set ("accent", (juce::int64) Theme::accent.getARGB()); }
@@ -29,66 +25,42 @@ TitanEditor::TitanEditor (TitanProcessor& p)
     t3kButton.setTooltip (juce::String::fromUTF8 ("TONE3000: Amps, Effekte und IRs suchen, speichern, laden, löschen"));
     t3kButton.onClick = [this]
     {
-        Tone3000::show (proc, [this] { return chain.getSelected(); }, [this]
+        Tone3000::show (*act, [this] { return chain->getSelected(); }, [this]
         {
-            chain.refresh(); blockEditor.rebuild (true); splitPanel.refresh(); header.refresh();
+            chain->refresh(); blockEditor->rebuild (true); splitPanel->refresh(); header->refresh();
         });
     };
     root.addAndMakeVisible (viewButton);
     viewButton.setTooltip (juce::String::fromUTF8 ("Fenstergröße (Voll, Halb …), Farben und Startbild"));
     viewButton.onClick = [this] { showViewMenu(); };
-    root.addChildComponent (tunerOverlay);
-    root.addChildComponent (midiOverlay);
-    root.addChildComponent (metronomeOverlay);
-    root.addChildComponent (calibrationOverlay);
-    root.addChildComponent (saveOverlay);
+
+    // Dual-Kanal: zwei komplette Kanaele (Eingang A links, Eingang B rechts)
+    for (auto* b : { &dualButton, &chanAButton, &chanBButton, &mixButton })
+    {
+        root.addAndMakeVisible (*b);
+        b->getProperties().set ("accent", (juce::int64) Theme::accent.getARGB());
+    }
+    dualButton.setTooltip (juce::String::fromUTF8 ("Dual-Kanal an/aus: Eingang A (links) und Eingang B (rechts) laufen durch je eine eigene Kette, z. B. Gitarre und Bass gleichzeitig"));
+    chanAButton.setTooltip (juce::String::fromUTF8 ("Kanal A bearbeiten (Eingang A = linker Eingang)"));
+    chanBButton.setTooltip (juce::String::fromUTF8 ("Kanal B bearbeiten (Eingang B = rechter Eingang)"));
+    mixButton.setTooltip (juce::String::fromUTF8 ("Cross (Eingänge mischen), Pegel A/B und Ausgangsart"));
+    dualButton.onClick = [this]
+    {
+        auto* d = mainProc.globalParam ("dual");
+        const bool on = d->getValue() < 0.5f;
+        d->setValueNotifyingHost (on ? 1.0f : 0.0f);
+        if (! on && act != &mainProc) attach (mainProc);
+        refreshDualButtons();
+    };
+    chanAButton.onClick = [this] { showChannel (0); };
+    chanBButton.onClick = [this] { showChannel (1); };
+    mixButton.onClick = [this] { showMixPanel(); };
+
+    if (juce::JUCEApplicationBase::isStandaloneApp()) raiseOnClick = std::make_unique<Tips::RaiseOnClick> (*this);
+    attach (mainProc);
+    refreshDualButtons();
     tooltips = std::make_unique<juce::TooltipWindow> (this, 700);
 
-    chain.onSelect = [this] (int s) { selectSlot (s); showTab (0); };
-    blockEditor.onChanged = [this] { chain.refresh(); header.refresh(); };
-    header.onPresetChanged = [this] { chain.refresh(); blockEditor.rebuild (true); };
-    header.onSaveAs = [this] { saveOverlay.show(); };
-    header.onBacking = [this]
-    {
-        if (backingWindow == nullptr) backingWindow = std::make_unique<BackingWindow> (proc);
-        backingWindow->setVisible (true);
-        backingWindow->toFront (true);
-    };
-    header.onMidi = [this] { midiOverlay.refreshList(); midiOverlay.setVisible (true); };
-    tunerOverlay.onClose = [this]
-    {
-        if (auto* t = proc.globalParam ("tuner")) t->setValueNotifyingHost (0.0f);
-        tunerOverlay.setVisible (false);
-    };
-    midiOverlay.onClose = [this] { midiOverlay.setVisible (false); };
-    metronomeOverlay.onClose = [this] { metronomeOverlay.setVisible (false); };
-    calibrationOverlay.onClose = [this] { calibrationOverlay.setVisible (false); };
-    header.onTools = [this]
-    {
-        juce::PopupMenu m;
-        m.addItem (1, juce::String::fromUTF8 ("Metronom (BPM, Klick, Tap-Tempo)"));
-        m.addItem (2, juce::String::fromUTF8 ("Pegel einmessen (Interface)"));
-        m.addItem (3, juce::String::fromUTF8 ("Spuren aufnehmen & Platz-Assistent (Gitarre + Bass)"));
-        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&header).withMinimumWidth (300),
-                         [this] (int r)
-                         {
-                             if (r == 1) { metronomeOverlay.setVisible (true); metronomeOverlay.toFront (false); }
-                             if (r == 2) { calibrationOverlay.setVisible (true); calibrationOverlay.toFront (false); }
-                             if (r == 3)
-                             {
-                                 if (tracksWindow == nullptr) tracksWindow = std::make_unique<TracksWindow> (proc);
-                                 tracksWindow->setVisible (true);
-                                 tracksWindow->toFront (true);
-                             }
-                         });
-    };
-    saveOverlay.onClose = [this] { saveOverlay.setVisible (false); };
-    saveOverlay.onSaved = [this] { header.refresh(); };
-
-    selectSlot (0);
-    showTab (0);
-
-    proc.addChangeListener (this);
     setResizable (true, true);
     setResizeLimits (designW / 2 - 40, designH / 2 - 30, designW * 5 / 2, designH * 5 / 2);
     getConstrainer()->setFixedAspectRatio ((double) designW / designH);
@@ -110,14 +82,183 @@ TitanEditor::TitanEditor (TitanProcessor& p)
         splash.start();
 }
 
+// Baut alle Teile der Oberflaeche fuer den gewaehlten Kanal (A oder B) neu auf.
+void TitanEditor::attach (TitanProcessor& p)
+{
+    const int tab = currentTab;
+    const int slot = chain != nullptr ? chain->getSelected() : 0;
+    if (act != nullptr)
+    {
+        act->removeChangeListener (this);
+        act->tunerVisible.store (false);
+        Tone3000::close();
+        PluginManagerWindow::closeIfOpen();
+    }
+    backingWindow.reset();
+    tracksWindow.reset();
+    saveOverlay.reset(); calibrationOverlay.reset(); metronomeOverlay.reset(); midiOverlay.reset(); tunerOverlay.reset();
+    splitPanel.reset(); blockEditor.reset(); chain.reset(); header.reset();
+
+    act = &p;
+    header = std::make_unique<HeaderBar> (p);
+    chain = std::make_unique<ChainView> (p);
+    blockEditor = std::make_unique<BlockEditor> (p);
+    splitPanel = std::make_unique<SplitView> (p);
+    tunerOverlay = std::make_unique<TunerOverlay> (p);
+    midiOverlay = std::make_unique<MidiOverlay> (p);
+    metronomeOverlay = std::make_unique<MetronomeOverlay> (p);
+    calibrationOverlay = std::make_unique<CalibrationOverlay> (p);
+    saveOverlay = std::make_unique<SaveOverlay> (p);
+
+    root.addAndMakeVisible (*header);
+    root.addAndMakeVisible (*chain);
+    root.addAndMakeVisible (*blockEditor);
+    root.addChildComponent (*splitPanel);
+    root.addChildComponent (*tunerOverlay);
+    root.addChildComponent (*midiOverlay);
+    root.addChildComponent (*metronomeOverlay);
+    root.addChildComponent (*calibrationOverlay);
+    root.addChildComponent (*saveOverlay);
+
+    chain->onSelect = [this] (int s) { selectSlot (s); showTab (0); };
+    blockEditor->onChanged = [this] { chain->refresh(); header->refresh(); };
+    header->onPresetChanged = [this] { chain->refresh(); blockEditor->rebuild (true); };
+    header->onSaveAs = [this] { saveOverlay->show(); };
+    header->onBacking = [this]
+    {
+        if (backingWindow == nullptr) backingWindow = std::make_unique<BackingWindow> (*act);
+        backingWindow->setVisible (true);
+        backingWindow->toFront (true);
+    };
+    header->onMidi = [this] { midiOverlay->refreshList(); midiOverlay->setVisible (true); };
+    tunerOverlay->onClose = [this]
+    {
+        if (auto* t = act->globalParam ("tuner")) t->setValueNotifyingHost (0.0f);
+        tunerOverlay->setVisible (false);
+    };
+    midiOverlay->onClose = [this] { midiOverlay->setVisible (false); };
+    metronomeOverlay->onClose = [this] { metronomeOverlay->setVisible (false); };
+    calibrationOverlay->onClose = [this] { calibrationOverlay->setVisible (false); };
+    header->onTools = [this]
+    {
+        juce::PopupMenu m;
+        m.addItem (1, juce::String::fromUTF8 ("Metronom (BPM, Klick, Tap-Tempo)"));
+        m.addItem (2, juce::String::fromUTF8 ("Pegel einmessen (Interface)"));
+        m.addItem (3, juce::String::fromUTF8 ("Spuren aufnehmen & Platz-Assistent (Gitarre + Bass)"));
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (header.get()).withMinimumWidth (300),
+                         [this] (int r)
+                         {
+                             if (r == 1) { metronomeOverlay->setVisible (true); metronomeOverlay->toFront (false); }
+                             if (r == 2) { calibrationOverlay->setVisible (true); calibrationOverlay->toFront (false); }
+                             if (r == 3)
+                             {
+                                 if (tracksWindow == nullptr) tracksWindow = std::make_unique<TracksWindow> (*act);
+                                 tracksWindow->setVisible (true);
+                                 tracksWindow->toFront (true);
+                             }
+                         });
+    };
+    saveOverlay->onClose = [this] { saveOverlay->setVisible (false); };
+    saveOverlay->onSaved = [this] { header->refresh(); };
+
+    act->addChangeListener (this);
+    selectSlot (juce::jlimit (0, kNumSlots - 1, slot));
+    showTab (tab);
+    if (getWidth() > 0) resized();
+    splash.toFront (false);
+    Tips::apply (root);
+    repaint();
+}
+
+void TitanEditor::showChannel (int ch)
+{
+    TitanProcessor* target = ch == 1 ? mainProc.getChannelB() : &mainProc;
+    if (target == nullptr) return;
+    if (ch == 1 && ! mainProc.isDual()) mainProc.globalParam ("dual")->setValueNotifyingHost (1.0f);
+    if (target != act) attach (*target);
+    refreshDualButtons();
+}
+
+void TitanEditor::refreshDualButtons()
+{
+    const bool on = mainProc.isDual();
+    dualButton.setButtonText (on ? juce::String::fromUTF8 ("DUAL-KANAL: AN") : juce::String::fromUTF8 ("DUAL-KANAL: AUS"));
+    dualButton.setToggleState (on, juce::dontSendNotification);
+    chanAButton.setVisible (on);
+    chanBButton.setVisible (on);
+    mixButton.setVisible (on);
+    chanAButton.setToggleState (act == &mainProc, juce::dontSendNotification);
+    chanBButton.setToggleState (act != &mainProc, juce::dontSendNotification);
+}
+
+namespace
+{
+// Kleines Fenster: Cross, Pegel A/B und Ausgangsart (Parameter von Kanal A / Host-Prozessor)
+class DualMixPanel : public juce::Component
+{
+public:
+    explicit DualMixPanel (TitanProcessor& p)
+    {
+        auto setup = [this, &p] (juce::Slider& s, juce::Label& l, const juce::String& text, const char* id, std::unique_ptr<juce::SliderParameterAttachment>& at)
+        {
+            addAndMakeVisible (l);
+            l.setText (text, juce::dontSendNotification);
+            l.setJustificationType (juce::Justification::centredLeft);
+            addAndMakeVisible (s);
+            s.setSliderStyle (juce::Slider::LinearHorizontal);
+            s.setTextBoxStyle (juce::Slider::TextBoxRight, false, 70, 22);
+            at = std::make_unique<juce::SliderParameterAttachment> (*p.globalParam (id), s);
+        };
+        setup (cross, lCross, juce::String::fromUTF8 ("Cross (0 = getrennt, 1 = beide hören die Summe)"), "dcross", aCross);
+        setup (volA, lVolA, "Pegel Kanal A", "dvola", aVolA);
+        setup (volB, lVolB, "Pegel Kanal B", "dvolb", aVolB);
+        addAndMakeVisible (lOut);
+        lOut.setText ("Ausgang", juce::dontSendNotification);
+        addAndMakeVisible (outBox);
+        outBox.addItem (juce::String::fromUTF8 ("Summe (A + B links und rechts)"), 1);
+        outBox.addItem (juce::String::fromUTF8 ("A links / B rechts (getrennt)"), 2);
+        aOut = std::make_unique<juce::ComboBoxParameterAttachment> (*p.globalParam ("dout"), outBox);
+        setSize (460, 190);
+    }
+    void resized() override
+    {
+        auto r = getLocalBounds().reduced (12, 8);
+        for (auto [l, s] : { std::pair<juce::Label*, juce::Component*> { &lCross, &cross }, { &lVolA, &volA }, { &lVolB, &volB } })
+        {
+            auto row = r.removeFromTop (44);
+            l->setBounds (row.removeFromTop (18));
+            s->setBounds (row);
+        }
+        auto row = r.removeFromTop (30);
+        lOut.setBounds (row.removeFromLeft (80));
+        outBox.setBounds (row);
+    }
+private:
+    juce::Slider cross, volA, volB;
+    juce::Label lCross, lVolA, lVolB, lOut;
+    juce::ComboBox outBox;
+    std::unique_ptr<juce::SliderParameterAttachment> aCross, aVolA, aVolB;
+    std::unique_ptr<juce::ComboBoxParameterAttachment> aOut;
+};
+}
+
+void TitanEditor::showMixPanel()
+{
+    auto panel = std::make_unique<DualMixPanel> (mainProc);
+    juce::CallOutBox::launchAsynchronously (std::move (panel), mixButton.getScreenBounds(), nullptr);
+}
+
 TitanEditor::~TitanEditor()
 {
     Tone3000::close();
     PluginManagerWindow::closeIfOpen();
     backingWindow.reset();
     tracksWindow.reset();
-    proc.removeChangeListener (this);
-    proc.tunerVisible.store (false);
+    if (act != nullptr)
+    {
+        act->removeChangeListener (this);
+        act->tunerVisible.store (false);
+    }
     if (&juce::LookAndFeel::getDefaultLookAndFeel() == &lnf.get())
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     setLookAndFeel (nullptr);
@@ -316,35 +457,36 @@ void TitanEditor::showViewMenu()
 void TitanEditor::showTab (int tab)
 {
     currentTab = tab;
-    blockEditor.setVisible (tab == 0);
-    splitPanel.setVisible (tab == 1);
+    blockEditor->setVisible (tab == 0);
+    splitPanel->setVisible (tab == 1);
     tabBlock.setToggleState (tab == 0, juce::dontSendNotification);
     tabSplit.setToggleState (tab == 1, juce::dontSendNotification);
-    if (tab == 1) splitPanel.refresh();
+    if (tab == 1) splitPanel->refresh();
 }
 
 void TitanEditor::selectSlot (int s)
 {
-    chain.setSelected (s);
-    blockEditor.setSlot (s);
+    chain->setSelected (s);
+    blockEditor->setSlot (s);
 }
 
 void TitanEditor::changeListenerCallback (juce::ChangeBroadcaster*)
 {
-    chain.refresh();
-    header.refresh();
-    blockEditor.rebuild (false);
-    if (splitPanel.isVisible()) splitPanel.refresh();
+    chain->refresh();
+    header->refresh();
+    blockEditor->rebuild (false);
+    if (splitPanel->isVisible()) splitPanel->refresh();
 }
 
 void TitanEditor::timerCallback()
 {
-    header.tick();
-    const bool tunerOn = proc.globalParam ("tuner")->getValue() >= 0.5f;
-    if (tunerOn != tunerOverlay.isVisible()) tunerOverlay.setVisible (tunerOn);
+    header->tick();
+    const bool tunerOn = act->globalParam ("tuner")->getValue() >= 0.5f;
+    if (tunerOn != tunerOverlay->isVisible()) tunerOverlay->setVisible (tunerOn);
     // Kacheln aktualisieren (Schalter per MIDI, Parameter per Automation)
     static int frame = 0;
-    if (++frame % 6 == 0) chain.refresh();
+    if (++frame % 6 == 0) chain->refresh();
+    if (frame % 30 == 0) Tips::apply (root);   // neu gebaute Regler und Schalter bekommen ihren Hilfetext
 }
 
 void TitanEditor::paint (juce::Graphics& g)
@@ -363,16 +505,20 @@ void TitanEditor::resized()
     root.setBounds (0, 0, designW, designH);
     root.setTransform (juce::AffineTransform::scale (scale));
     auto r = juce::Rectangle<int> (0, 0, designW, designH);
-    header.setBounds (r.removeFromTop (64));
-    chain.setBounds (r.removeFromTop (230));
+    header->setBounds (r.removeFromTop (64));
+    chain->setBounds (r.removeFromTop (230));
     auto tabs = r.removeFromTop (30);
     tabBlock.setBounds (tabs.removeFromLeft (170).reduced (2, 2));
     tabSplit.setBounds (tabs.removeFromLeft (230).reduced (2, 2));
     viewButton.setBounds (tabs.removeFromRight (210).reduced (2, 2));
     t3kButton.setBounds (tabs.removeFromRight (110).reduced (2, 2));
-    blockEditor.setBounds (r);
-    splitPanel.setBounds (r);
-    for (auto* o : std::initializer_list<juce::Component*> { &tunerOverlay, &midiOverlay, &metronomeOverlay, &calibrationOverlay, &saveOverlay })
+    dualButton.setBounds (tabs.removeFromLeft (150).reduced (2, 2));
+    chanAButton.setBounds (tabs.removeFromLeft (90).reduced (2, 2));
+    chanBButton.setBounds (tabs.removeFromLeft (90).reduced (2, 2));
+    mixButton.setBounds (tabs.removeFromLeft (170).reduced (2, 2));
+    blockEditor->setBounds (r);
+    splitPanel->setBounds (r);
+    for (auto* o : std::initializer_list<juce::Component*> { tunerOverlay.get(), midiOverlay.get(), metronomeOverlay.get(), calibrationOverlay.get(), saveOverlay.get() })
         o->setBounds (0, 0, designW, designH);
     splash.setBounds (0, 0, designW, designH);
     splash.toFront (false);

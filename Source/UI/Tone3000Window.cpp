@@ -1,4 +1,5 @@
 #include "Tone3000Window.h"
+#include "Tips.h"
 #include "LookAndFeel.h"
 #include "UiSettings.h"
 #include "../PluginProcessor.h"
@@ -121,6 +122,34 @@ juce::File baseFolder (TitanProcessor& p, bool ir)
     return f;
 }
 
+// Ordnung auf der Platte: TONE3000 / Gitarre|Bass / Art (Amp, Pedal, ...) / Titel / Modelle
+bool looksBass (const juce::String& title, const juce::String& gear)
+{
+    const auto t = (title + " " + gear).toLowerCase();
+    return t.contains ("bass") || t.contains ("ampeg") || t.contains ("svt") || t.contains (" 8x10") || t.contains ("darkglass") || t.contains ("sansamp") || t.contains ("bassman bass");
+}
+
+juce::String kindFolderName (const juce::String& gearRaw, bool ir)
+{
+    const auto g = gearRaw.toLowerCase().replaceCharacter ('_', ' ').replaceCharacter ('-', ' ');
+    if (ir || g == "ir" || g == "cab" || g.contains ("impulse")) return juce::String::fromUTF8 ("Boxen (IR)");
+    if (g.contains ("full") || g.contains ("rig") || g.contains ("amp cab")) return "Full Rig (Amp + Box)";
+    if (g.contains ("pedal") || g.contains ("stomp")) return "Pedale";
+    if (g.contains ("outboard") || g.contains ("studio")) return "Outboard und Studio";
+    if (g.contains ("space") || g.contains ("raum")) return "Raum";
+    if (g.contains ("experimental")) return "Experimentell";
+    if (g.contains ("amp")) return juce::String::fromUTF8 ("Verstärker (Amp)");
+    return "Sonstiges";
+}
+
+// instr: 0 = automatisch erkennen, 1 = Gitarre, 2 = Bass
+juce::File toneFolder (TitanProcessor& p, bool ir, const juce::String& title, const juce::String& gear, int instr)
+{
+    const bool bass = instr == 2 || (instr == 0 && looksBass (title, gear));
+    auto d = baseFolder (p, ir).getChildFile (bass ? "Bass" : "Gitarre").getChildFile (kindFolderName (gear, ir)).getChildFile (cleanName (title));
+    return d;
+}
+
 juce::String extOfUrl (const juce::String& url)
 {
     auto path = url.upToFirstOccurrenceOf ("?", false, false);
@@ -228,6 +257,13 @@ public:
 
         for (auto* b : { &saveBtn, &loadBtn, &delModelBtn, &delToneBtn, &folderBtn })
             addAndMakeVisible (b);
+        addAndMakeVisible (instrBox);
+        instrBox.addItem (juce::String::fromUTF8 ("Ablage: automatisch"), 1);
+        instrBox.addItem (juce::String::fromUTF8 ("Ablage: Gitarre"), 2);
+        instrBox.addItem (juce::String::fromUTF8 ("Ablage: Bass"), 3);
+        instrBox.setSelectedId (1, juce::dontSendNotification);
+        instrBox.onChange = [this] { if (mode.getSelectedId() != 5) selectTone (toneList.getSelectedRow()); };
+        instrBox.setTooltip (juce::String::fromUTF8 ("In welchen Ordner gespeichert wird: TONE3000 / Gitarre oder Bass / Art (Amp, Pedal, Box …). Automatisch erkennt Bass am Namen."));
         saveBtn.onClick = [this] { saveSelected (nullptr); };
         loadBtn.onClick = [this] { loadMenu(); };
         delModelBtn.onClick = [this] { deleteModel(); };
@@ -253,6 +289,13 @@ public:
         updateFilterUi();
         if (loggedIn()) reloadTones();
         else setStatus (juce::String::fromUTF8 ("Zuerst Schlüssel eintragen und „Anmelden“ drücken. Gespeicherte Modelle gehen auch ohne Anmeldung (Liste „Gespeichert“)."));
+        Tips::set (clientEd, "Dein Schlüssel (Client-ID / Publishable key) von tone3000.com – Einstellungen");
+        Tips::set (searchEd, "Suchbegriff eintippen (leer = alles zeigen), dann Enter oder „Suchen“");
+        Tips::set (mode, "Was angezeigt wird: Suche, Favoriten, eigene Töne, schon geladene oder offline Gespeicherte");
+        Tips::set (kind, "Art des Tons: Full Rig (Amp + Box), Amp, Pedal, Outboard, Box, Raum …");
+        Tips::set (toneList, "Gefundene Töne – anklicken, rechts erscheinen die Modelle");
+        Tips::set (modelList, "Modelle des gewählten Tons – anklicken zum Speichern oder Laden");
+        Tips::apply (*this);
     }
 
     ~Panel() override
@@ -326,7 +369,8 @@ public:
         picArea = infoArea.removeFromLeft (infoArea.getHeight()).reduced (4);
         info.setBounds (infoArea.reduced (8, 2));
         modelList.setBounds (right.withTrimmedTop (18).reduced (4));
-        const int w = bottom.getWidth() / 5;
+        const int w = bottom.getWidth() / 6;
+        instrBox.setBounds (bottom.removeFromLeft (w).reduced (3));
         saveBtn.setBounds (bottom.removeFromLeft (w).reduced (3));
         loadBtn.setBounds (bottom.removeFromLeft (w).reduced (3));
         delModelBtn.setBounds (bottom.removeFromLeft (w).reduced (3));
@@ -552,7 +596,7 @@ private:
             case 3: return g.contains ("amp") && ! g.contains ("full") && ! g.contains ("cab");
             case 4: return g.contains ("pedal") || g.contains ("stomp");
             case 5: return g.contains ("outboard") || g.contains ("studio");
-            case 6: return g == "ir" || g == "cab" || g.startsWith ("ir ") || g.contains ("impulse") || t.format.toLowerCase().contains ("wav");
+            case 6: return g.contains ("boxen") || g == "ir" || g == "cab" || g.startsWith ("ir ") || g.contains ("impulse") || t.format.toLowerCase().contains ("wav");
             case 7: return g.contains ("space") || g.contains ("raum");
             case 8: return g.contains ("experimental");
             default: return true;
@@ -696,12 +740,19 @@ private:
     {
         allTones.clear(); tones.clear(); models.clear(); hasMore = false; totalCount = 0; ++reqTicket;
         for (bool ir : { false, true })
-            for (auto& d : baseFolder (proc, ir).findChildFiles (juce::File::findDirectories, false))
+        {
+            const auto base = baseFolder (proc, ir);
+            for (auto& d : base.findChildFiles (juce::File::findDirectories, true))
             {
-                ToneRow t; t.id = d.getFullPathName(); t.title = d.getFileName(); t.gear = ir ? "IR" : "NAM"; t.localDir = d;
+                if (d.findChildFiles (juce::File::findFiles, false, "*.nam;*.wav;*.aif;*.aiff").isEmpty()) continue;   // nur Ordner mit Modellen
+                const auto rel = d.getParentDirectory().getRelativePathFrom (base).replaceCharacter ('\\', '/');
+                ToneRow t; t.id = d.getFullPathName(); t.title = d.getFileName();
+                t.gear = rel.isEmpty() || rel == "." ? (ir ? "IR" : "NAM") : rel.replace ("/", "  /  ");
+                t.localDir = d;
                 if (d.getChildFile ("bild.png").existsAsFile()) t.imageUrl = "file:" + d.getChildFile ("bild.png").getFullPathName();
                 allTones.push_back (t);
             }
+        }
         applyFilter();
         setStatus (juce::String ((int) tones.size()) + juce::String::fromUTF8 (" gespeicherte Töne (offline)"));
     }
@@ -754,7 +805,7 @@ private:
                 {
                     auto ext = extOfUrl (m.url);
                     if (irTone && ext == ".nam" && ! m.url.containsIgnoreCase (".nam")) ext = ".wav";
-                    m.file = baseFolder (proc, isIrFile (juce::File ("x" + ext)) || irTone).getChildFile (cleanName (t.title)).getChildFile (cleanName (m.name) + ext);
+                    m.file = toneFolder (proc, isIrFile (juce::File ("x" + ext)) || irTone, t.title, t.gear, instrBox.getSelectedId() - 1).getChildFile (cleanName (m.name) + ext);
                     m.saved = m.file.existsAsFile();
                 }
                 models = rows;
@@ -950,8 +1001,14 @@ private:
         if (t.localDir != juce::File()) dirs.push_back (t.localDir);
         else for (bool ir : { false, true })
         {
-            const auto d = baseFolder (proc, ir).getChildFile (cleanName (t.title));
-            if (d.isDirectory()) dirs.push_back (d);
+            for (const auto& d : { toneFolder (proc, ir, t.title, t.gear, instrBox.getSelectedId() - 1),
+                                   toneFolder (proc, ir, t.title, t.gear, 0),
+                                   baseFolder (proc, ir).getChildFile (cleanName (t.title)) })   // alte Ablage ohne Unterordner
+            {
+                bool known = false;
+                for (auto& e : dirs) if (e == d) known = true;
+                if (! known && d.isDirectory()) dirs.push_back (d);
+            }
         }
         if (dirs.empty()) { setStatus ("Von diesem Ton ist nichts gespeichert."); return; }
         juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::QuestionIcon)
@@ -1036,7 +1093,7 @@ private:
     juce::TextButton saveBtn { "Speichern" }, loadBtn { juce::String::fromUTF8 ("Laden in … ▾") },
         delModelBtn { juce::String::fromUTF8 ("Modell löschen") }, delToneBtn { juce::String::fromUTF8 ("Ton löschen") },
         folderBtn { "Ordner zeigen" };
-    juce::ComboBox mode;
+    juce::ComboBox mode, instrBox;
     juce::ListBox toneList, modelList;
     ModelModel modelModel;
     std::map<juce::String, juce::Image> imgs;
@@ -1065,12 +1122,14 @@ public:
     {
         setContentOwned (new Panel (p, std::move (s), std::move (l)), true);
         setUsingNativeTitleBar (true);
+        setAlwaysOnTop (false);
         setResizable (true, false);
         centreWithSize (getWidth(), getHeight());
         setVisible (true);
         toFront (true);
     }
     void closeButtonPressed() override { delete this; }
+    Tips::RaiseOnClick raise { *this };
 };
 
 juce::Component::SafePointer<Win> instanceWin;

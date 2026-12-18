@@ -1,4 +1,5 @@
 #include "PluginHostBlock.h"
+#include "../UI/Tips.h"
 
 namespace dtm
 {
@@ -23,11 +24,12 @@ public:
             setBounds (juce::Rectangle<int> (getWidth(), getHeight()).withCentre (area.getCentre()).constrainedWithin (area));
         }
         else centreWithSize (getWidth(), getHeight());
-        setAlwaysOnTop (true);
+        setAlwaysOnTop (false);
         setVisible (true);
         toFront (true);
     }
     void closeButtonPressed() override { setVisible (false); }
+    dtm::Tips::RaiseOnClick raise { *this };
 };
 } // namespace
 

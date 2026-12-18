@@ -1,4 +1,6 @@
 #include "TracksWindow.h"
+#include "Tips.h"
+
 #include "../DSP/MatchEqBlock.h"
 
 namespace dtm
@@ -169,6 +171,16 @@ TracksPanel::TracksPanel (TitanProcessor& p) : proc (p)
                                                        &analyseBtn, &applyA, &applyB, &guitarBtn, &bassBtn, &saveBtn, &loadBtn })
         addAndMakeVisible (c);
     startTimerHz (15);
+    Tips::set (aBox, "Welche Spur Eingang A (z. B. Gitarre) ist");
+    Tips::set (bBox, "Welche Spur Eingang B (z. B. Bass) ist");
+    Tips::set (platzInA, "Gespeicherte Kurve, die live auf Eingang A angewendet wird");
+    Tips::set (platzInB, "Gespeicherte Kurve, die live auf Eingang B angewendet wird");
+    for (auto& r : rows)
+    {
+        Tips::set (r.gain, "Lautstärke dieser Spur");
+        Tips::set (r.len, "Länge der Aufnahme");
+    }
+    Tips::apply (*this);
 }
 
 TracksPanel::~TracksPanel() { stopTimer(); }
