@@ -278,3 +278,37 @@ Eine Design-Datei (`.dtmskin`) ist eine kleine Textdatei. Du kannst sie von eine
 { "name": "Mein Design", "accent": "#ff8a3d", "background": "#0f1114", "text": "#e8ebef",
   "laneA": "#ff8a3d", "laneB": "#4c9bef", "laneC": "#5ccf72" }
 ```
+
+### Eigene Grafiken (auch von anderen KIs)
+Unter **Design** gibt es jetzt **„Vorlage für andere KI / Grafikprogramm erstellen …“**. Das legt den Ordner
+`Dokumente/NAM Player/Designs/Vorlage fuer KI` an mit `design.dtmskin`, Platzhalter-Bildern in den richtigen Größen,
+einem Bildschirmfoto der aktuellen Oberfläche und `ANLEITUNG-FUER-KI.txt`. Diese Anleitung plus Bildschirmfoto einer
+anderen KI geben, die neuen Bilder mit gleichem Namen in den Ordner legen, dann `design.dtmskin` laden.
+Nach dem Ändern der Bilder: **„Design neu laden“**. **„Grafiken entfernen“** behält nur die Farben.
+
+| Bild | Größe | Wo |
+|---|---|---|
+| hintergrund.png | 1280 x 920 | ganzes Fenster |
+| kopfleiste.png | 1280 x 64 | oberste Leiste |
+| kette.png | 1280 x 230 | Signalkette |
+| bedienfeld.png | 1280 x 596 | Regler-Bereich |
+| regler.png | 256 x 256 | Drehregler, Zeiger nach oben (wird gedreht) |
+| logo.png | ca. 380 x 110 | Logo oben links |
+
+Jedes Bild ist freiwillig. `"deckkraft"` (0 bis 1) legt fest, wie stark die Flächen über den Bildern abgedunkelt werden.
+
+## Version 1.9 – Prüfung und Verbesserungen
+- **VST-Fenster:** Nach dem Laden eines Plugins öffnet sich jetzt sofort die echte Oberfläche des Plugins.
+  Im Block gibt es dafür außerdem den großen Knopf **„VST-Fenster öffnen“**. Beim Wechsel des Plugins schließt das alte Fenster.
+- **Fenstergröße:** Das Programm startet immer mit 100 % (passt es nicht auf den Bildschirm, so groß wie möglich).
+  Unter **Ansicht → Größe → Beim Start** auch „Zuletzt gewählte Größe“ oder „Bildschirm ausfüllen“.
+- **TONE3000:** Suche ohne Suchbegriff zeigt alles. Neue Filter wie auf der Webseite: Art (Full Rig, Amp, Pedal, Outboard,
+  Box/IR, Raum, Experimentell), Sortierung (passend, beliebt, neueste, älteste, meiste Downloads), Größe (Standard, Lite,
+  Feather, Nano), NAM/IR, nur geprüfte Ersteller, kalibriert, Ersteller-Name.
+- **Hall:** Raum, Halle und Plate klingen dichter und nicht mehr blechern (Allpass in jeder Rückkopplung, längerer Raum,
+  6 frühe Reflexionen statt 2).
+- **Verzerrer:** Schalter „Fat“ wirkt jetzt bei allen Schaltungen (vorher nur Fat Rat).
+- **Studio-Finish:** Regler „Luft“ wirkt stärker (±5 dB ab 6,5 kHz statt ±3 dB ab 9 kHz).
+- **Fehler behoben:** Airwindows „Punchy Guitar“ gab ungültige Werte aus (Stille/Krach).
+- **Regler-Prüfung** (`Tools/effcheck.cpp`, nur Entwicklung): misst bei jedem Effekt, ob jeder Regler hörbar etwas ändert,
+  und mit `--hall` wie „metallisch“ die Hall-Typen klingen.

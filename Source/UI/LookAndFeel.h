@@ -25,6 +25,23 @@ namespace Theme
     inline juce::Colour laneC     { 0xff5ccf72 };
 }
 
+// Grafiken eines Designs (.dtmskin mit Bildern). Leer = normale Zeichnung.
+namespace SkinImages
+{
+    inline juce::Image background;   // ganzes Fenster, 1280 x 920
+    inline juce::Image header;       // Kopfleiste, 1280 x 64
+    inline juce::Image chain;        // Signalkette, 1280 x 230
+    inline juce::Image panel;        // Bedienfeld unten, 1280 x 596
+    inline juce::Image knob;         // Drehregler-Kappe, quadratisch, Zeiger nach oben (wird gedreht)
+    inline juce::Image logo;         // Logo links in der Kopfleiste, ca. 380 x 110
+    inline float panelOpacity = 0.80f;   // wie stark die Flaechen ueber dem Bild abgedunkelt werden
+    inline bool any() { return background.isValid() || header.isValid() || chain.isValid() || panel.isValid() || knob.isValid() || logo.isValid(); }
+}
+
+// Zeichnet das Bild "img" (oder sonst das Hintergrundbild) passend zur Lage von "c" im 1280 x 920 grossen Fenster.
+// Rueckgabe: true, wenn ein Bild gezeichnet wurde.
+bool drawSkinArea (juce::Graphics& g, juce::Component& c, const juce::Image& specific);
+
 namespace Fonts
 {
     juce::Font title (float h);    // Barlow Condensed Bold

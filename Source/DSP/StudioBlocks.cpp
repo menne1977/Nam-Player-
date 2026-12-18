@@ -30,13 +30,13 @@ void StudioFinishBlock::paramsChanged()
     const int style = (int) param (pStyle);     // 0 Clean, 1 Crunch, 2 Lead
     const float pres = param (pPresence) / 10.0f, wrm = param (pWarm) / 10.0f, glue = param (pGlue) / 10.0f;
     loud = param (pLoud) / 10.0f;
-    airDb = (param (pAir) / 10.0f - 0.5f) * 6.0f;
+    airDb = (param (pAir) / 10.0f - 0.5f) * 10.0f;   // +-5 dB (vorher +-3 dB bei 9 kHz: kaum hoerbar)
 
     hp.highPass (85.0, 0.707, sr);
     mud.peak (260.0, 1.1, -3.0 - 2.0 * wrm, sr);                   // Mulmigkeit raus
     presence.highShelf (3200.0, 0.7, (pres - 0.3f) * 6.0f, sr);      // Präsenz / Durchsetzung
     warm.lowShelf (120.0, 0.7, (wrm - 0.5f) * 4.0f, sr);            // Wärme
-    air.highShelf (9000.0, 0.7, airDb, sr);
+    air.highShelf (6500.0, 0.7, airDb, sr);
     lpTop.lowPass (14000.0, 0.7, sr);
 
     // Glue-Kompressor: je mehr Glue, desto früher und härter

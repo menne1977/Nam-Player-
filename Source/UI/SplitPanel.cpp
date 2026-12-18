@@ -393,7 +393,8 @@ void SplitPanel::resized()
 void SplitPanel::paint (juce::Graphics& g)
 {
     using namespace juce;
-    g.fillAll (Theme::bg);
+    if (drawSkinArea (g, *this, SkinImages::panel)) g.fillAll (Theme::bg.withAlpha (SkinImages::panelOpacity));
+    else g.fillAll (Theme::bg);
 
     // Titel links oben
     g.setColour (Theme::textDim);

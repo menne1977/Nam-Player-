@@ -4,6 +4,7 @@
 #include "../Source/UI/SplashScreen.h"
 #include "../Source/UI/UiSettings.h"
 #include "../Source/UI/Tone3000Window.h"
+#include "../Source/UI/BlockEditor.h"
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
 
@@ -73,11 +74,11 @@ int main (int argc, char** argv)
             auto* c = win;
             std::function<juce::ComboBox*(juce::Component*)> firstCombo = [&] (juce::Component* x) -> juce::ComboBox*
             {
-                if (auto* cb = dynamic_cast<juce::ComboBox*> (x)) if (cb->getNumItems() == 6 && cb->getItemText (5).startsWith ("Gespeichert")) return cb;
+                if (auto* cb = dynamic_cast<juce::ComboBox*> (x)) if (cb->getNumItems() == 5 && cb->getItemText (4).startsWith ("Gespeichert")) return cb;
                 for (auto* ch : x->getChildren()) if (auto* r = firstCombo (ch)) return r;
                 return nullptr;
             };
-            if (auto* cb = firstCombo (c)) cb->setSelectedId (6, juce::sendNotificationSync);
+            if (auto* cb = firstCombo (c)) cb->setSelectedId (5, juce::sendNotificationSync);
             std::function<juce::ListBox*(juce::Component*)> firstList = [&] (juce::Component* x) -> juce::ListBox*
             {
                 if (auto* lb = dynamic_cast<juce::ListBox*> (x)) return lb;
@@ -99,6 +100,47 @@ int main (int argc, char** argv)
     save (*ed, "skin_blau.png");
     dtm::UiSettings::resetColours();
     if (auto* te = dynamic_cast<dtm::TitanEditor*> (ed.get())) te->refreshColoursForTest();
+
+    // Design mit eigenen Grafiken: Vorlage schreiben, Bilder auffaellig einfaerben, laden
+    {
+        const auto dir = dtm::UiSettings::writeSkinTemplate (ed->createComponentSnapshot (ed->getLocalBounds()));
+        auto paintImg = [&] (const char* name, int w, int h, juce::Colour a, juce::Colour b)
+        {
+            juce::Image im (juce::Image::ARGB, w, h, true);
+            juce::Graphics g (im);
+            g.setGradientFill (juce::ColourGradient (a, 0, 0, b, (float) w, (float) h, false));
+            g.fillAll();
+            g.setColour (juce::Colours::white.withAlpha (0.08f));
+            for (int x = 0; x < w; x += 40) g.drawLine ((float) x, 0, (float) x + h, (float) h, 6.0f);
+            juce::FileOutputStream os (dir.getChildFile (name)); os.setPosition (0); os.truncate();
+            juce::PNGImageFormat().writeImageToStream (im, os);
+        };
+        paintImg ("hintergrund.png", 1280, 920, juce::Colour (0xff3a1f5c), juce::Colour (0xff0d3b4a));
+        dir.getChildFile ("kopfleiste.png").deleteFile();
+        dir.getChildFile ("kette.png").deleteFile();
+        dir.getChildFile ("bedienfeld.png").deleteFile();
+        juce::String err;
+        const bool ok = dtm::UiSettings::loadSkinFile (dir.getChildFile ("design.dtmskin"), err);
+        std::cerr << "Design mit Bildern: " << (ok ? "ok" : "FEHLER") << " " << err << "\n";
+        if (auto* te = dynamic_cast<dtm::TitanEditor*> (ed.get())) te->refreshColoursForTest();
+        save (*ed, "skin_bilder.png");
+        dtm::UiSettings::clearSkinImages();
+        if (auto* te = dynamic_cast<dtm::TitanEditor*> (ed.get())) te->refreshColoursForTest();
+    }
+
+    // VST-Block: grosser Knopf "VST-Fenster oeffnen"
+    {
+        tp->setSlotType (0, dtm::BlockType::Plugin);
+        std::function<dtm::BlockEditor*(juce::Component*)> findBE = [&] (juce::Component* x) -> dtm::BlockEditor*
+        {
+            if (auto* b = dynamic_cast<dtm::BlockEditor*> (x)) return b;
+            for (auto* ch : x->getChildren()) if (auto* r = findBE (ch)) return r;
+            return nullptr;
+        };
+        if (auto* tb = dynamic_cast<juce::Button*> (find (ed.get(), "BLOCK"))) if (tb->onClick) tb->onClick();
+        if (auto* be = findBE (ed.get())) { be->setVisible (true); be->setSlot (0); be->rebuild (true); }
+        save (*ed, "vst_block.png");
+    }
 
     ed->setSize (640, 460);
 

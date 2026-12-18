@@ -268,7 +268,7 @@ void DriveBlock::paramsChanged()
     // Pegelausgleich je Schaltung (ca. gleiche Lautheit bei Level 0 dB)
     static const float trims[] = { 3.0f, 6.0f, 3.0f, 1.0f, 7.0f, 1.0f, 1.0f };   // +3 dB gegenueber frueher: Pedale fahren den Amp kraeftiger an
     level.set (dbToGain (param (dLevel) + trims[juce::jlimit (0, 6, mode)]));
-    fat = mode == 6 && param (dFat) > 0.5f;
+    fat = param (dFat) > 0.5f;   // Fat geht jetzt bei allen Schaltungen (vorher nur Fat Rat)
     fatLow.lowShelf (110.0, 0.7, 7.0, sr);
     fatHigh.lowPass (4200.0, 0.6, sr);
     mix.set (param (dMix) / 100.0f * mixScale);
@@ -372,11 +372,12 @@ void DriveBlock::postProcess (float* x, int n) noexcept
             case 1: v = toneA.process (v); break;
             case 2: v = toneB.process (toneA.process (v)); break;
             case 3: v = toneA.process (v); break;
-            case 6: v = toneA.process (v); if (fat) v = fatHigh.process (fatLow.process (v)); break;
+            case 6: v = toneA.process (v); break;
             case 4: v = toneA.process (v); break;
             case 5: v = toneC.process (toneB.process (toneA.process (v))); break;
             default: break;
         }
+        if (fat) v = fatHigh.process (fatLow.process (v));   // mehr Bass, weniger Hoehen
         if (attackMode > 0) v = brightPost.process (v);   // B und C: hinter dem Clipping heller (+4 dB ab 3 kHz)
         const float m = mix.next();
         const float clean = (mode == 1 ? cleanShape.process (dry[(size_t) i]) : dry[(size_t) i]) * 1.4f;

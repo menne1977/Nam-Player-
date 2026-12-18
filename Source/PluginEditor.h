@@ -54,6 +54,8 @@ private:
     NamSplash splash;
     void showViewMenu();
     void applyScale (double s);
+    double screenFitScale() const;
+    bool startingUp = false;
     void refreshColours();
     juce::TextButton tabBlock { "BLOCK-EDITOR" }, tabSplit { "SPLIT-RACK  (3x NAM)" };
     void showTab (int tab);

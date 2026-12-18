@@ -20,6 +20,7 @@ public:
     bool loadFromDescription (const juce::PluginDescription& d, juce::String& error);      // Message-Thread
     void showEditor();
     void closeEditor();
+    bool isEditorShowing() const { return window != nullptr && window->isVisible(); }
     bool hasPlugin() const { return instance != nullptr; }
     const juce::PluginDescription& getDescription() const { return description; }
     juce::String getPluginName() const { return instance ? instance->getName() : juce::String(); }

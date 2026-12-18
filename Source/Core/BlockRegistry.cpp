@@ -433,7 +433,7 @@ BlockRegistry::BlockRegistry()
            K ("diff", "Diffusion", 7.0f),
            F ("width", "Stereobreite", 0.0f, 100.0f, 100.0f, "%", 0, 0),
            F ("mix", "Mix", 0.0f, 100.0f, 22.0f, "%", 0, 0),
-           F ("shimmer", "Shimmer-Anteil", 0.0f, 100.0f, 50.0f, "%", 0, 0) },
+           F ("shimmer", "Shimmer (nur Typ Shimmer)", 0.0f, 100.0f, 50.0f, "%", 0, 0) },
          true);
 
     def (BlockType::Volume, "volume", "Volume / Expression", "VOLUME", Category::Utility,

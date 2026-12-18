@@ -403,6 +403,11 @@ void TitanProcessor::setSlotVariant (int slot, const BlockVariant& v)
     setSlotType (slot, v.type, v.values, true);
 }
 
+static void closePluginWindowOf (Block* b)
+{
+    if (auto* pb = dynamic_cast<PluginHostBlock*> (b)) pb->closeEditor();
+}
+
 void TitanProcessor::setSlotType (int slot, BlockType t, const std::map<juce::String, float>& values, bool on)
 {
     if (slot < 0 || slot >= kNumSlots) return;
@@ -416,6 +421,7 @@ void TitanProcessor::setSlotType (int slot, BlockType t, const std::map<juce::St
         if (ab->setEffect ((int) values.at ("fx")))
             for (int i = 0; i < ab->numParams(); ++i) vals["p" + juce::String (i)] = ab->paramDefault (i);
     }
+    closePluginWindowOf (chain.getBlock (slot));
     slotTypes[(size_t) slot] = t;
     slotTypeAtomic[(size_t) slot].store ((int) t);
     applySlotValues (slot, t, vals, on);
@@ -489,6 +495,7 @@ bool TitanProcessor::loadSlotFile (int slot, const juce::File& f, juce::String& 
         auto pb = std::make_unique<PluginHostBlock> (&formatManager);
         if (chain.isPrepared()) pb->prepareIfNeeded (chain.getSampleRate(), chain.getMaxBlock());
         if (! pb->loadPlugin (f, error)) return false;
+        closePluginWindowOf (chain.getBlock (slot));
         chain.setBlock (slot, std::move (pb));
         presetDirty = true;
         sendChangeMessage();
@@ -550,6 +557,7 @@ bool TitanProcessor::loadSlotPlugin (int slot, const juce::PluginDescription& d,
     auto pb = std::make_unique<PluginHostBlock> (&formatManager);
     if (chain.isPrepared()) pb->prepareIfNeeded (chain.getSampleRate(), chain.getMaxBlock());
     if (! pb->loadFromDescription (d, error)) return false;
+    closePluginWindowOf (chain.getBlock (slot));
     chain.setBlock (slot, std::move (pb));
     presetDirty = true;
     sendChangeMessage();

@@ -49,6 +49,7 @@ private:
     DelayLine pre;
     struct AP { DelayLine d; float len = 100, g = 0.6f; };
     std::array<AP, 4> diff;
+    std::array<AP, N> loopAp;   // Allpass in jeder Rueckkopplung: macht den Nachhall dicht statt metallisch
     // Feder
     std::array<DelayLine, 2> springLine;
     std::array<std::array<float, 16>, 2> springAp {};

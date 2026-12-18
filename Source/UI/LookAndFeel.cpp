@@ -38,6 +38,7 @@ TitanLookAndFeel::TitanLookAndFeel()
     regular = Faces::get().reg;
     semibold = Faces::get().semi;
     UiSettings::applyTheme();
+    UiSettings::loadSkinImages();   // Bilder des zuletzt geladenen Designs
     applyColours();
 }
 
@@ -125,6 +126,28 @@ juce::Typeface::Ptr TitanLookAndFeel::getTypefaceForFont (const juce::Font& f)
 }
 
 // ------------------------------------------------------------------ Drehregler
+bool drawSkinArea (juce::Graphics& g, juce::Component& c, const juce::Image& specific)
+{
+    if (specific.isValid())
+    {
+        g.drawImage (specific, c.getLocalBounds().toFloat(), juce::RectanglePlacement::fillDestination);
+        return true;
+    }
+    if (! SkinImages::background.isValid()) return false;
+    // Lage im Hauptfenster (Komponente mit Eigenschaft "skinRoot", 1280 x 920) bestimmen
+    juce::Point<int> pos;
+    juce::Component* p = &c;
+    while (p != nullptr && ! p->getProperties().contains ("skinRoot"))
+    {
+        pos += p->getPosition();
+        p = p->getParentComponent();
+    }
+    if (p == nullptr) return false;
+    g.drawImage (SkinImages::background, juce::Rectangle<float> (1280.0f, 920.0f).translated ((float) -pos.x, (float) -pos.y),
+                 juce::RectanglePlacement::fillDestination);
+    return true;
+}
+
 void TitanLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float start, float end, juce::Slider& s)
 {
     using namespace juce;
@@ -167,6 +190,24 @@ void TitanLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w,
     // Knopf
     const float kr = r * 0.66f;
     const auto knob = Rectangle<float> (kr * 2, kr * 2).withCentre (c);
+    if (SkinImages::knob.isValid())
+    {
+        // Regler-Bild aus dem Design: Zeiger zeigt im Bild nach oben, wird um den Reglerwinkel gedreht
+        const auto& im = SkinImages::knob;
+        const float side = kr * 2.3f;
+        const float sc = side / (float) jmax (im.getWidth(), im.getHeight());
+        g.saveState();
+        g.addTransform (AffineTransform::translation (-im.getWidth() * 0.5f, -im.getHeight() * 0.5f).scaled (sc).rotated (angle).translated (c.x, c.y));
+        g.setOpacity (enabled ? 1.0f : 0.5f);
+        g.drawImageAt (im, 0, 0);
+        g.restoreState();
+        if (s.isMouseOverOrDragging() && enabled)
+        {
+            g.setColour (acc.withAlpha (0.18f));
+            g.drawEllipse (knob.expanded (2.0f), 2.0f);
+        }
+        return;
+    }
     g.setColour (Colours::black.withAlpha (0.55f));
     g.fillEllipse (knob.translated (0, kr * 0.12f).expanded (kr * 0.06f));
     ColourGradient grad (Colour (0xff434a53), knob.getX(), knob.getY(), Colour (0xff121417), knob.getRight(), knob.getBottom(), false);

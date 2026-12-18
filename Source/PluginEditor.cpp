@@ -15,6 +15,7 @@ TitanEditor::TitanEditor (TitanProcessor& p)
     juce::LookAndFeel::setDefaultLookAndFeel (&lnf.get()); // auch Standalone-Dialoge dunkel
 
     addAndMakeVisible (root);
+    root.getProperties().set ("skinRoot", true);   // fuer Design-Bilder (Lage der Flaechen im Fenster)
     root.addAndMakeVisible (header);
     root.addAndMakeVisible (chain);
     root.addAndMakeVisible (blockEditor);
@@ -92,8 +93,14 @@ TitanEditor::TitanEditor (TitanProcessor& p)
     setResizeLimits (designW / 2 - 40, designH / 2 - 30, designW * 5 / 2, designH * 5 / 2);
     getConstrainer()->setFixedAspectRatio ((double) designW / designH);
     {
-        const double sc = UiSettings::getScale();
+        // Startgroesse: standardmaessig 100 %. Nur wenn der Bildschirm zu klein ist, so gross wie moeglich.
+        const double fit = screenFitScale();
+        const int mode = UiSettings::getStartMode();
+        double sc = mode == 1 ? UiSettings::getScale() : mode == 2 ? fit : 1.0;
+        if (fit > 0.0) sc = juce::jmin (sc, fit);
+        startingUp = true;
         setSize (juce::roundToInt (designW * sc), juce::roundToInt (designH * sc));
+        startingUp = false;
     }
     startTimerHz (30);
 
@@ -114,6 +121,14 @@ TitanEditor::~TitanEditor()
     if (&juce::LookAndFeel::getDefaultLookAndFeel() == &lnf.get())
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     setLookAndFeel (nullptr);
+}
+
+double TitanEditor::screenFitScale() const
+{
+    const auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
+    if (d == nullptr || d->userArea.isEmpty()) return 0.0;
+    // Platz fuer Titelleiste/Rahmen des Fensters lassen
+    return juce::jlimit (0.4, 2.5, juce::jmin ((d->userArea.getWidth() - 16) / (double) designW, (d->userArea.getHeight() - 70) / (double) designH));
 }
 
 void TitanEditor::applyScale (double sc)
@@ -163,6 +178,11 @@ void TitanEditor::showViewMenu()
     add (4, juce::String::fromUTF8 ("Mittel (85 %)"), 0.85);
     add (5, juce::String::fromUTF8 ("Klein (75 %)"), 0.75);
     add (6, juce::String::fromUTF8 ("Halb (50 %)"), 0.5);
+    size.addSeparator();
+    size.addSectionHeader ("Beim Start");
+    size.addItem (50, juce::String::fromUTF8 ("Immer 100 % (Standard)"), true, UiSettings::getStartMode() == 0);
+    size.addItem (51, juce::String::fromUTF8 ("Zuletzt gewählte Größe"), true, UiSettings::getStartMode() == 1);
+    size.addItem (52, juce::String::fromUTF8 ("Bildschirm ausfüllen"), true, UiSettings::getStartMode() == 2);
 
     juce::PopupMenu m;
     m.addSectionHeader ("Fenster");
@@ -173,6 +193,12 @@ void TitanEditor::showViewMenu()
     skins.addSeparator();
     skins.addItem (40, juce::String::fromUTF8 ("Design aus Datei laden (.dtmskin) …"));
     skins.addItem (41, juce::String::fromUTF8 ("Aktuelles Design als Datei speichern …"));
+    skins.addSeparator();
+    skins.addSectionHeader ("Eigene Grafiken (auch von anderen KIs)");
+    skins.addItem (43, juce::String::fromUTF8 ("Vorlage für andere KI / Grafikprogramm erstellen …"));
+    skins.addItem (42, juce::String::fromUTF8 ("Design neu laden (nach Ändern der Bilder)"), UiSettings::activeSkinFile().existsAsFile());
+    skins.addItem (44, juce::String::fromUTF8 ("Ordner „Designs“ öffnen"));
+    skins.addItem (45, juce::String::fromUTF8 ("Grafiken entfernen (nur Farben)"), SkinImages::any());
     m.addSubMenu ("Design", skins);
     m.addSectionHeader ("Farben");
     m.addItem (10, juce::String::fromUTF8 ("Farben einstellen (RGB) …"));
@@ -198,6 +224,7 @@ void TitanEditor::showViewMenu()
                     top->setTopLeftPosition (area.getX() + 4, area.getY() + 4);
                 break;
             }
+            case 50: case 51: case 52: UiSettings::setStartMode (r - 50); break;
             case 2: applyScale (1.25); break;
             case 3: applyScale (1.0); break;
             case 4: applyScale (0.85); break;
@@ -213,7 +240,11 @@ void TitanEditor::showViewMenu()
                 {
                     if (safe == nullptr || ! c.getResult().existsAsFile()) return;
                     juce::String err;
-                    if (UiSettings::loadSkinFile (c.getResult(), err)) safe->refreshColours();
+                    if (UiSettings::loadSkinFile (c.getResult(), err))
+                    {
+                        safe->refreshColours();
+                        if (err.isNotEmpty()) juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Design", juce::String::fromUTF8 ("Design geladen, aber:\n") + err);
+                    }
                     else juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Design", err);
                 });
                 break;
@@ -228,6 +259,33 @@ void TitanEditor::showViewMenu()
                 });
                 break;
             }
+            case 42:
+            {
+                juce::String err;
+                const auto f = UiSettings::activeSkinFile();
+                if (f.existsAsFile() && UiSettings::loadSkinFile (f, err)) refreshColours();
+                if (err.isNotEmpty()) juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Design", err);
+                break;
+            }
+            case 43:
+            {
+                const auto shot = root.createComponentSnapshot (root.getLocalBounds(), true, 1.0f);
+                const auto dir = UiSettings::writeSkinTemplate (shot);
+                dir.startAsProcess();
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Design-Vorlage",
+                    juce::String::fromUTF8 ("Vorlage erstellt in:\n") + dir.getFullPathName()
+                    + juce::String::fromUTF8 ("\n\nGib „ANLEITUNG-FUER-KI.txt“ und „aktuelle-oberflaeche.png“ einer anderen KI. "
+                                              "Die neuen Bilder mit gleichem Namen in den Ordner legen und dann „design.dtmskin“ laden."));
+                break;
+            }
+            case 44:
+            {
+                auto d = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("NAM Player").getChildFile ("Designs");
+                d.createDirectory();
+                d.startAsProcess();
+                break;
+            }
+            case 45: UiSettings::clearSkinImages(); refreshColours(); break;
             case 20: UiSettings::setSplashEnabled (! UiSettings::splashEnabled()); break;
             case 21:
             {
@@ -292,6 +350,11 @@ void TitanEditor::timerCallback()
 void TitanEditor::paint (juce::Graphics& g)
 {
     g.fillAll (Theme::bg);
+    if (SkinImages::background.isValid())
+    {
+        g.drawImage (SkinImages::background, getLocalBounds().toFloat(), juce::RectanglePlacement::fillDestination);
+        g.fillAll (Theme::bg.withAlpha (SkinImages::panelOpacity * 0.5f));
+    }
 }
 
 void TitanEditor::resized()
@@ -313,6 +376,7 @@ void TitanEditor::resized()
         o->setBounds (0, 0, designW, designH);
     splash.setBounds (0, 0, designW, designH);
     splash.toFront (false);
-    if (getWidth() > 0) UiSettings::setScale ((double) getWidth() / designW);
+    // Groesse merken (fuer "Start: zuletzt gewaehlte Groesse"), aber nicht die Startgroesse selbst
+    if (getWidth() > 0 && ! startingUp) UiSettings::setScale ((double) getWidth() / designW);
 }
 } // namespace dtm

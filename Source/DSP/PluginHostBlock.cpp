@@ -8,14 +8,24 @@ class HostedPluginWindow : public juce::DocumentWindow
 {
 public:
     HostedPluginWindow (const juce::String& name, juce::AudioProcessorEditor* editor)
-        : DocumentWindow (name, juce::Colour (0xff1b1e23), DocumentWindow::closeButton)
+        : DocumentWindow (name, juce::Colour (0xff1b1e23), DocumentWindow::closeButton | DocumentWindow::minimiseButton)
     {
         setUsingNativeTitleBar (true);
+        // Manche Plugins melden 0 x 0, solange das Fenster noch nicht offen ist
+        if (editor->getWidth() < 50 || editor->getHeight() < 50) editor->setSize (juce::jmax (420, editor->getWidth()), juce::jmax (260, editor->getHeight()));
         setContentOwned (editor, true);
         setResizable (editor->isResizable(), false);
-        centreWithSize (getWidth(), getHeight());
+        // in die Mitte des Bildschirms, auf dem das Programm laeuft, und sichtbar halten
+        const auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
+        if (d != nullptr)
+        {
+            const auto area = d->userArea;
+            setBounds (juce::Rectangle<int> (getWidth(), getHeight()).withCentre (area.getCentre()).constrainedWithin (area));
+        }
+        else centreWithSize (getWidth(), getHeight());
         setAlwaysOnTop (true);
         setVisible (true);
+        toFront (true);
     }
     void closeButtonPressed() override { setVisible (false); }
 };
@@ -142,10 +152,10 @@ void PluginHostBlock::process (float* L, float* R, int n, bool& stereo) noexcept
 void PluginHostBlock::showEditor()
 {
     if (! instance) return;
-    if (window) { window->setVisible (true); window->toFront (true); return; }
+    if (window) { window->setVisible (true); window->setMinimised (false); window->toFront (true); return; }
     juce::AudioProcessorEditor* ed = instance->hasEditor() ? instance->createEditorIfNeeded() : nullptr;
-    if (ed == nullptr) ed = new juce::GenericAudioProcessorEditor (*instance);
-    window = std::make_unique<HostedPluginWindow> (instance->getName(), ed);
+    if (ed == nullptr) ed = new juce::GenericAudioProcessorEditor (*instance);   // Plugin ohne eigene Oberflaeche: Regler-Liste
+    window = std::make_unique<HostedPluginWindow> (instance->getName() + "  (NAM Player)", ed);
 }
 
 void PluginHostBlock::saveExtra (juce::ValueTree& t) const

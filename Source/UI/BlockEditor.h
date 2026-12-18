@@ -66,6 +66,7 @@ public:
     explicit BlockEditor (TitanProcessor& p);
     void setSlot (int slot);
     void rebuild (bool force = false);
+    void openPluginWindow();
     void paint (juce::Graphics&) override;
     void resized() override;
     std::function<void()> onChanged;

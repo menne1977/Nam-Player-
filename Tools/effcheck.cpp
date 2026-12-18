@@ -155,9 +155,70 @@ static Metric compare (const std::vector<float>& a, const std::vector<float>& b)
     return m;
 }
 
+// Hall-Pruefung: Impulsantwort, dann "Metallklang" = wie stark einzelne Frequenzen im Nachhall herausstehen
+// (Abweichung des Spektrums von seiner geglaetteten Form, 200 Hz bis 6 kHz, in dB). Kleiner = dichter/weicher.
+static void hallCheck()
+{
+    const auto& reg = BlockRegistry::get();
+    std::printf ("%-32s %10s %10s\n", "Hall", "Metall dB", "Dichte");
+    for (const auto& v : reg.variants())
+    {
+        if (v.type != BlockType::Reverb) continue;
+        const int N = (int) (2.5 * kSr);
+        std::vector<float> imp ((size_t) N, 0.0f);
+        imp[100] = 1.0f;
+        BlockFactoryContext ctx;
+        auto b = createBlock (v.type, ctx);
+        const auto& info = b->getInfo();
+        std::array<float, kParamsPerSlot> norm {};
+        for (size_t i = 0; i < info.params.size(); ++i)
+        {
+            float real = info.params[i].def;
+            if (auto it = v.values.find (info.params[i].key); it != v.values.end()) real = it->second;
+            if (info.params[i].key == "mix") real = 100.0f;
+            norm[i] = info.params[i].toNorm (real);
+        }
+        b->forcePrepare (kSr, kBlock);
+        BlockContext bc;
+        std::vector<float> L (imp), R (imp);
+        bool st = false;
+        for (int pos = 0; pos < N; pos += kBlock)
+        {
+            const int n = std::min (kBlock, N - pos);
+            b->update (norm.data(), bc);
+            b->process (L.data() + pos, R.data() + pos, n, st);
+        }
+        // Nachhall ab 80 ms, 8192 Werte
+        const int order = 13, size = 1 << order, from = (int) (0.08 * kSr);
+        juce::dsp::FFT fft (order);
+        std::vector<float> buf ((size_t) size * 2, 0.0f);
+        for (int i = 0; i < size && from + i < N; ++i) buf[(size_t) i] = L[(size_t) (from + i)];
+        fft.performFrequencyOnlyForwardTransform (buf.data());
+        std::vector<double> db ((size_t) size / 2);
+        for (int k = 0; k < size / 2; ++k) db[(size_t) k] = 20.0 * std::log10 (buf[(size_t) k] + 1e-12);
+        double dev = 0; int cnt = 0;
+        for (int k = 1; k < size / 2; ++k)
+        {
+            const double f = k * kSr / size;
+            if (f < 200 || f > 6000) continue;
+            const int w = std::max (3, (int) (f / 6.0 / (kSr / size)));   // ca. 1/6 Oktave glaetten
+            double m = 0; int c = 0;
+            for (int j = std::max (1, k - w); j <= std::min (size / 2 - 1, k + w); ++j) { m += db[(size_t) j]; ++c; }
+            m /= c;
+            dev += (db[(size_t) k] - m) * (db[(size_t) k] - m); ++cnt;
+        }
+        // Dichte: Anteil der Werte in 50..150 ms, die ueber -40 dB des Maximums liegen
+        float mx = 0; for (int i = (int) (0.05 * kSr); i < (int) (0.15 * kSr); ++i) mx = std::max (mx, std::abs (L[(size_t) i]));
+        int dense = 0, tot = 0;
+        for (int i = (int) (0.05 * kSr); i < (int) (0.15 * kSr); ++i) { ++tot; if (std::abs (L[(size_t) i]) > mx * 0.01f) ++dense; }
+        std::printf ("%-32s %10.2f %9.0f%%\n", v.menuName.toRawUTF8(), std::sqrt (dev / std::max (1, cnt)), 100.0 * dense / tot);
+    }
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
+    if (argc > 1 && juce::String (argv[1]) == "--hall") { hallCheck(); return 0; }
     const juce::File outDir (argc > 1 ? argv[1] : "/tmp/effcheck");
     outDir.createDirectory();
     const auto sig = makeSignal();

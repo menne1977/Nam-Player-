@@ -522,7 +522,9 @@ void ChainView::paint (juce::Graphics& g)
     auto r = getLocalBounds().toFloat();
     ColourGradient bg (Theme::bgDeep, 0, 0, Theme::bg, 0, r.getBottom(), false);
     g.setGradientFill (bg);
+    if (drawSkinArea (g, *this, SkinImages::chain)) g.setOpacity (SkinImages::panelOpacity * 0.6f);
     g.fillRect (r);
+    g.setOpacity (1.0f);
     // feines Raster
     g.setColour (Colours::white.withAlpha (0.018f));
     for (float x = 0; x < r.getWidth(); x += 24) g.drawVerticalLine ((int) x, 0, r.getBottom());

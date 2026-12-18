@@ -368,10 +368,8 @@ BlockEditor::BlockEditor (TitanProcessor& p) : proc (p), graph (p)
     irNext.setTooltip ("Nächste IR aus dem Ordner „IRs“");
     irPrev.onClick = [this] { stepIR (-1); };
     irNext.onClick = [this] { stepIR (1); };
-    windowButton.onClick = [this]
-    {
-        if (auto* pb = dynamic_cast<PluginHostBlock*> (proc.getSlotBlock (slot))) pb->showEditor();
-    };
+    windowButton.onClick = [this] { openPluginWindow(); };
+    windowButton.setTooltip (juce::String::fromUTF8 ("Öffnet die echte Oberfläche des geladenen VST-Plugins"));
     powerButton.setTooltip ("Block ein/aus");
     startTimerHz (8);
 }
@@ -466,6 +464,7 @@ void BlockEditor::stepIR (int dir)
         juce::String err;
         if (! proc.loadSlotPlugin (slot, fx[next], err)) { status.setText ("Fehler: " + err, juce::dontSendNotification); return; }
         rebuild (true);
+        openPluginWindow();
         if (onChanged) onChanged();
         return;
     }
@@ -538,8 +537,10 @@ void BlockEditor::loadFile()
             if (r == 2) { pluginFileMode = true; loadFile(); pluginFileMode = false; return; }
             if (r < 1000 || r - 1000 >= fx.size()) return;
             juce::String err;
-            if (! proc.loadSlotPlugin (slot, fx[r - 1000], err)) status.setText ("Fehler: " + err, juce::dontSendNotification);
+            const bool ok = proc.loadSlotPlugin (slot, fx[r - 1000], err);
             rebuild (true);
+            if (ok) openPluginWindow();
+            else status.setText ("Fehler: " + err, juce::dontSendNotification);
             if (onChanged) onChanged();
         });
         return;
@@ -653,6 +654,7 @@ void BlockEditor::loadFile()
         juce::String err;
         const bool ok = proc.loadSlotFile (slot, f, err);
         rebuild (true);
+        if (ok) openPluginWindow();
         if (! ok)
         {
             // Fehlertext stehen lassen (der Timer wuerde ihn sonst sofort wieder ueberschreiben)
@@ -661,6 +663,14 @@ void BlockEditor::loadFile()
         }
         if (onChanged) onChanged();
     });
+}
+
+void BlockEditor::openPluginWindow()
+{
+    auto* pb = dynamic_cast<PluginHostBlock*> (proc.getSlotBlock (slot));
+    if (pb == nullptr) return;
+    if (! pb->hasPlugin()) { status.setText (juce::String::fromUTF8 ("Noch kein Plugin geladen – „Plugin laden …“"), juce::dontSendNotification); return; }
+    pb->showEditor();
 }
 
 void BlockEditor::rebuild (bool force)
@@ -688,6 +698,7 @@ void BlockEditor::rebuild (bool force)
     irPrev.setTooltip (isAw ? juce::String::fromUTF8 ("Vorheriger Effekt") : isIr ? juce::String::fromUTF8 ("Vorherige IR aus demselben Ordner (für die zuletzt gewählte Box)") : juce::String::fromUTF8 ("Vorheriges NAM-Modell aus demselben Ordner"));
     irNext.setTooltip (isAw ? juce::String::fromUTF8 ("Nächster Effekt") : isIr ? juce::String::fromUTF8 ("Nächste IR aus demselben Ordner (für die zuletzt gewählte Box)") : juce::String::fromUTF8 ("Nächstes NAM-Modell aus demselben Ordner"));
     windowButton.setVisible (t == BlockType::Plugin);
+    windowButton.setButtonText (juce::String::fromUTF8 ("VST-Fenster öffnen"));
     loadButton.setButtonText (t == BlockType::Plugin ? juce::String::fromUTF8 ("Plugin laden …")
                               : t == BlockType::Custom ? juce::String::fromUTF8 ("Effekt laden …")
                               : t == BlockType::IrLoader ? juce::String::fromUTF8 ("Boxen laden …") : juce::String::fromUTF8 ("Modell laden …"));
@@ -697,6 +708,7 @@ void BlockEditor::rebuild (bool force)
         const auto col = BlockRegistry::categoryColour (info.category);
         powerButton.getProperties().set ("accent", (juce::int64) col.getARGB());
         typeButton.getProperties().set ("accent", (juce::int64) col.getARGB());
+        windowButton.getProperties().set ("accent", (juce::int64) col.getARGB());
         auto* onP = proc.getSlotOnParam (slot);
         powerAttach = std::make_unique<juce::ParameterAttachment> (*onP, [this] (float v)
         {
@@ -774,7 +786,6 @@ void BlockEditor::resized()
     right.removeFromRight (10);
     typeButton.setBounds (right.removeFromRight (150).withSizeKeepingCentre (150, 32));
     right.removeFromRight (10);
-    if (windowButton.isVisible()) { windowButton.setBounds (right.removeFromRight (130).withSizeKeepingCentre (130, 32)); right.removeFromRight (8); }
     if (loadButton.isVisible()) loadButton.setBounds (right.removeFromRight (140).withSizeKeepingCentre (140, 32));
     if (irNext.isVisible())
     {
@@ -790,6 +801,12 @@ void BlockEditor::resized()
     {
         addButton.setBounds (r.withSizeKeepingCentre (260, 54));
         return;
+    }
+    if (windowButton.isVisible())
+    {
+        // VST: grosser Knopf fuer das echte Plugin-Fenster, Regler (Eingang/Ausgang/Mix) daneben
+        windowButton.setBounds (r.removeFromRight (360).removeFromTop (120).withSizeKeepingCentre (340, 96));
+        r.removeFromRight (16);
     }
     if (graph.isVisible())
     {
@@ -826,7 +843,7 @@ void BlockEditor::paint (juce::Graphics& g)
 {
     using namespace juce;
     auto r = getLocalBounds().toFloat();
-    g.setColour (Theme::panel);
+    g.setColour (drawSkinArea (g, *this, SkinImages::panel) ? Theme::panel.withAlpha (SkinImages::panelOpacity) : Theme::panel);
     g.fillRect (r);
     g.setColour (Theme::line);
     g.drawHorizontalLine (0, 0, r.getRight());

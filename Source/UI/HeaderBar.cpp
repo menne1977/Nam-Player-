@@ -195,13 +195,27 @@ void HeaderBar::paint (juce::Graphics& g)
     using namespace juce;
     auto r = getLocalBounds().toFloat();
     ColourGradient bg (Theme::panelHi, 0, 0, Theme::panel, 0, r.getBottom(), false);
-    g.setGradientFill (bg);
-    g.fillRect (r);
+    if (drawSkinArea (g, *this, SkinImages::header))
+    {
+        g.setGradientFill (bg);
+        g.setOpacity (SkinImages::panelOpacity * 0.6f);
+        g.fillRect (r);
+        g.setOpacity (1.0f);
+    }
+    else
+    {
+        g.setGradientFill (bg);
+        g.fillRect (r);
+    }
     g.setColour (Colours::black);
     g.drawHorizontalLine (getHeight() - 1, 0, r.getRight());
 
     // Logo
     auto logo = Rectangle<float> (16, 0, 190, r.getHeight());
+    if (SkinImages::logo.isValid())
+        g.drawImage (SkinImages::logo, logo.reduced (0, 4), RectanglePlacement::xLeft | RectanglePlacement::yMid | RectanglePlacement::onlyReduceInSize);
+    else
+    {
     g.setFont (Fonts::title (30.0f));
     g.setColour (Theme::text);
     g.drawText ("NAM", logo, Justification::centredLeft);
@@ -211,6 +225,7 @@ void HeaderBar::paint (juce::Graphics& g)
     g.setFont (Fonts::label (11.0f));
     g.setColour (Theme::textFaint);
     g.drawText (juce::String::fromUTF8 ("SPLIT  ·  IR  ·  EFFEKTE"), logo.withTrimmedLeft (2).withTrimmedTop (r.getHeight() - 16), Justification::topLeft);
+    }
 
     // Beschriftung IN/OUT
     g.setFont (Fonts::label (12.0f));

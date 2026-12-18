@@ -152,7 +152,7 @@ public:
         : proc (p), currentSlot (std::move (slotFn)), onLoaded (std::move (loadedFn))
     {
         alive = std::make_shared<std::atomic<bool>> (true);
-        setSize (980, 600);
+        setSize (1060, 660);
 
         title.setText ("TONE3000", juce::dontSendNotification);
         title.setFont (juce::FontOptions (22.0f, juce::Font::bold));
@@ -171,19 +171,48 @@ public:
         addAndMakeVisible (loginBtn);
         loginBtn.onClick = [this] { loggedIn() ? logout() : startLogin(); };
 
-        for (auto n : { "Beliebt", "Neu", "Meine Favoriten", "Meine eigenen", "Schon geladen", "Gespeichert (offline)" })
+        for (auto n : { "TONE3000 durchsuchen", "Meine Favoriten", "Meine eigenen", "Schon geladen", "Gespeichert (offline)" })
             mode.addItem (juce::String::fromUTF8 (n), mode.getNumItems() + 1);
         mode.setSelectedId (1, juce::dontSendNotification);
-        mode.onChange = [this] { reloadTones(); };
+        mode.onChange = [this] { updateFilterUi(); reloadTones(); };
         addAndMakeVisible (mode);
 
-        for (auto n : { "Alle Arten", "Full Rig", "Amp", "Pedal", "Outboard / Studio", "IR (Boxen)" })
+        for (auto n : { "Alle Arten", "Full Rig (Amp + Box)", "Amp", "Pedal", "Outboard / Studio", "Box / IR", "Raum", "Experimentell" })
             kind.addItem (juce::String::fromUTF8 (n), kind.getNumItems() + 1);
         kind.setSelectedId (1, juce::dontSendNotification);
-        kind.onChange = [this] { applyFilter(); };
+        kind.onChange = [this] { if (mode.getSelectedId() == 1) reloadTones(); else applyFilter(); };
         addAndMakeVisible (kind);
 
-        searchEd.setTextToShowWhenEmpty (juce::String::fromUTF8 ("Suchen (z. B. Marshall, Fender, Boost) …"), Theme::textFaint);
+        // weitere Filter wie auf der Webseite
+        for (auto n : { "Sortierung: passend", "Gerade beliebt", "Neueste zuerst", "Älteste zuerst", "Meiste Downloads" })
+            sortBox.addItem (juce::String::fromUTF8 (n), sortBox.getNumItems() + 1);
+        sortBox.setSelectedId (2, juce::dontSendNotification);
+        for (auto n : { "Alle Größen", "Standard", "Lite", "Feather", "Nano", "Eigene Größe" })
+            sizeBox.addItem (juce::String::fromUTF8 (n), sizeBox.getNumItems() + 1);
+        sizeBox.setSelectedId (1, juce::dontSendNotification);
+        for (auto n : { "NAM und IR", "Nur NAM", "Nur IR" })
+            formatBox.addItem (juce::String::fromUTF8 (n), formatBox.getNumItems() + 1);
+        formatBox.setSelectedId (1, juce::dontSendNotification);
+        sortBox.setTooltip (juce::String::fromUTF8 ("Reihenfolge der Ergebnisse"));
+        sizeBox.setTooltip (juce::String::fromUTF8 ("Modellgröße: Standard = beste Qualität, Nano = wenig Rechenleistung"));
+        formatBox.setTooltip (juce::String::fromUTF8 ("NAM = Amp/Pedal-Modelle, IR = Boxen"));
+        verifiedBtn.setTooltip (juce::String::fromUTF8 ("Nur Töne von geprüften Erstellern"));
+        calibratedBtn.setTooltip (juce::String::fromUTF8 ("Nur kalibrierte Modelle (Eingangspegel bekannt)"));
+        creatorEd.setTextToShowWhenEmpty (juce::String::fromUTF8 ("Ersteller (Benutzername)"), Theme::textFaint);
+        creatorEd.onReturnKey = [this] { reloadTones(); };
+        for (auto* c : { &sortBox, &sizeBox, &formatBox })
+        {
+            c->onChange = [this] { reloadTones(); };
+            addAndMakeVisible (c);
+        }
+        for (auto* b : { &verifiedBtn, &calibratedBtn })
+        {
+            b->onClick = [this] { reloadTones(); };
+            addAndMakeVisible (b);
+        }
+        addAndMakeVisible (creatorEd);
+
+        searchEd.setTextToShowWhenEmpty (juce::String::fromUTF8 ("Suchbegriff (leer lassen = alles zeigen), z. B. Marshall, Fender, Boost …"), Theme::textFaint);
         searchEd.onReturnKey = [this] { searchNow(); };
         addAndMakeVisible (searchEd);
         addAndMakeVisible (searchBtn);
@@ -221,6 +250,7 @@ public:
         applyZoom();
         startTimer (300);
         updateLoginUi();
+        updateFilterUi();
         if (loggedIn()) reloadTones();
         else setStatus (juce::String::fromUTF8 ("Zuerst Schlüssel eintragen und „Anmelden“ drücken. Gespeicherte Modelle gehen auch ohne Anmeldung (Liste „Gespeichert“)."));
     }
@@ -269,10 +299,17 @@ public:
         clientEd.setBounds (top.reduced (2));
         r.removeFromTop (4);
         auto row2 = r.removeFromTop (juce::roundToInt (30.0f * juce::jmin (zoom, 1.5f)));
-        mode.setBounds (row2.removeFromLeft (200).reduced (2));
-        kind.setBounds (row2.removeFromLeft (170).reduced (2));
+        mode.setBounds (row2.removeFromLeft (210).reduced (2));
+        kind.setBounds (row2.removeFromLeft (190).reduced (2));
         searchBtn.setBounds (row2.removeFromRight (100).reduced (2));
         searchEd.setBounds (row2.reduced (2));
+        auto row3 = r.removeFromTop (juce::roundToInt (30.0f * juce::jmin (zoom, 1.5f)));
+        sortBox.setBounds (row3.removeFromLeft (190).reduced (2));
+        sizeBox.setBounds (row3.removeFromLeft (140).reduced (2));
+        formatBox.setBounds (row3.removeFromLeft (130).reduced (2));
+        verifiedBtn.setBounds (row3.removeFromLeft (150).reduced (2));
+        calibratedBtn.setBounds (row3.removeFromLeft (120).reduced (2));
+        creatorEd.setBounds (row3.reduced (2));
         r.removeFromTop (6);
         codeArea = {};
         if (loginCode.isNotEmpty()) { codeArea = r.removeFromTop (48); r.removeFromTop (6); }
@@ -483,8 +520,31 @@ private:
     }
 
     // ----- Listen laden
+    // Werte fuer den Parameter "gears" der TONE3000-Suche (Reihenfolge wie im Auswahlfeld "kind")
+    static juce::String gearParam (int kindId)
+    {
+        const char* g[] = { "", "", "amp-cab", "amp", "pedal", "outboard", "cab", "space", "experimental" };
+        return juce::isPositiveAndBelow (kindId, 9) ? juce::String (g[kindId]) : juce::String();
+    }
+
+    bool matchesFormat (const ToneRow& t) const
+    {
+        const auto f = t.format.toLowerCase();
+        const auto gl = t.gear.toLowerCase();
+        const bool isIr = f == "ir" || f.contains ("wav") || gl == "ir" || gl == "cab";
+        const bool isNam = f.isEmpty() || f == "nam";
+        switch (formatBox.getSelectedId())
+        {
+            case 2: return isNam && ! isIr;
+            case 3: return isIr;
+            default: return isNam || isIr;   // AIDA-X, Proteus usw. kann der NAM Player nicht laden
+        }
+    }
+
     bool matchesKind (const ToneRow& t) const
     {
+        if (! matchesFormat (t)) return false;
+        if (serverFiltered) return true;   // Suche: TONE3000 hat schon nach Art gefiltert
         const auto g = t.gear.toLowerCase().replaceCharacter ('_', ' ').replaceCharacter ('-', ' ');
         switch (kind.getSelectedId())
         {
@@ -492,9 +552,18 @@ private:
             case 3: return g.contains ("amp") && ! g.contains ("full") && ! g.contains ("cab");
             case 4: return g.contains ("pedal") || g.contains ("stomp");
             case 5: return g.contains ("outboard") || g.contains ("studio");
-            case 6: return g == "ir" || g.startsWith ("ir ") || g.contains ("impulse") || t.format.toLowerCase().contains ("wav");
+            case 6: return g == "ir" || g == "cab" || g.startsWith ("ir ") || g.contains ("impulse") || t.format.toLowerCase().contains ("wav");
+            case 7: return g.contains ("space") || g.contains ("raum");
+            case 8: return g.contains ("experimental");
             default: return true;
         }
+    }
+
+    void updateFilterUi()
+    {
+        const bool web = mode.getSelectedId() == 1;
+        for (auto* c : std::initializer_list<juce::Component*> { &sortBox, &sizeBox, &verifiedBtn, &calibratedBtn, &creatorEd })
+            c->setEnabled (web);
     }
 
     void applyFilter (bool keepSelection = false)
@@ -517,27 +586,47 @@ private:
             updateInfo();
         }
         juce::String s = juce::String ((int) tones.size()) + juce::String::fromUTF8 (" Töne");
-        if (totalCount > 0 && ! (kind.getSelectedId() > 1)) s = juce::String ((int) allTones.size()) + " von " + juce::String (totalCount) + juce::String::fromUTF8 (" Tönen");
-        else if (kind.getSelectedId() > 1) s += " (gefiltert)";
+        if (totalCount > 0 && (serverFiltered || ! (kind.getSelectedId() > 1))) s = juce::String ((int) allTones.size()) + " von " + juce::String (totalCount) + juce::String::fromUTF8 (" Tönen");
+        else if (kind.getSelectedId() > 1 || formatBox.getSelectedId() > 1) s += " (gefiltert)";
         if (hasMore) s += juce::String::fromUTF8 (" – mehr beim Scrollen");
         setStatus (s);
     }
 
-    void searchNow()
+    void searchNow() { reloadTones(); }
+
+    // Suche wie auf tone3000.com: ohne Suchbegriff werden alle Toene gezeigt (sortiert nach Auswahl)
+    juce::String buildSearchUrl() const
     {
-        if (! loggedIn()) { setStatus ("Zum Suchen bitte anmelden."); return; }
         const auto q = searchEd.getText().trim();
-        if (q.isEmpty()) { reloadTones(); return; }
-        fetchTones ("/tones/search?query=" + esc (q) + "&page_size=25", true);
+        juce::String u = "/tones/search?page_size=25";
+        if (q.isNotEmpty()) u << "&query=" << esc (q);
+        const char* sorts[] = { "", "best-match", "trending", "newest", "oldest", "downloads-all-time" };
+        int so = juce::jlimit (1, 5, sortBox.getSelectedId());
+        if (so == 1 && q.isEmpty()) so = 2;   // "passend" braucht einen Suchbegriff
+        u << "&sort=" << sorts[so];
+        if (auto g = gearParam (kind.getSelectedId()); g.isNotEmpty()) u << "&gears=" << g;
+        const char* sizes[] = { "", "", "standard", "lite", "feather", "nano", "custom" };
+        if (sizeBox.getSelectedId() > 1) u << "&sizes=" << sizes[juce::jlimit (1, 6, sizeBox.getSelectedId())];
+        if (formatBox.getSelectedId() == 2) u << "&format=nam";
+        if (formatBox.getSelectedId() == 3) u << "&format=ir";
+        if (verifiedBtn.getToggleState()) u << "&verified=true";
+        if (calibratedBtn.getToggleState()) u << "&calibrated=true";
+        if (auto c = creatorEd.getText().trim(); c.isNotEmpty()) u << "&creators=" << esc (c.removeCharacters (" "));
+        return u;
     }
 
     void reloadTones()
     {
         const int m = mode.getSelectedId();
-        if (m == 6) { loadLocalTones(); return; }
+        serverFiltered = false;
+        if (m == 5) { loadLocalTones(); return; }
         if (! loggedIn()) { setStatus ("Zum Durchsuchen bitte anmelden."); return; }
-        const char* paths[] = { "", "/tones/trending", "/tones/latest", "/tones/favorited?page_size=100", "/tones/created?page_size=100", "/tones/downloaded?page_size=100" };
-        fetchTones (paths[juce::jlimit (1, 5, m)], m >= 4);
+        if (m == 1) { serverFiltered = true; fetchTones (buildSearchUrl(), true); return; }
+        // eigene Listen: Suchbegriff und Art gibt TONE3000 hier nur einfach (ein Wert) mit
+        const char* paths[] = { "", "", "/tones/favorited?page_size=100", "/tones/created?page_size=100", "/tones/downloaded?page_size=100" };
+        juce::String u = paths[juce::jlimit (2, 4, m)];
+        if (auto q = searchEd.getText().trim(); q.isNotEmpty()) u << "&query=" << esc (q);
+        fetchTones (u, true);
     }
 
     void fetchTones (const juce::String& path, bool paged)
@@ -689,7 +778,7 @@ private:
         }
         info.setText (s, juce::dontSendNotification);
         repaint (picArea);
-        const bool offline = mode.getSelectedId() == 6;
+        const bool offline = mode.getSelectedId() == 5;
         const int mr = modelList.getSelectedRow();
         const bool has = juce::isPositiveAndBelow (mr, (int) models.size());
         saveBtn.setEnabled (has && ! models[(size_t) mr].saved && ! offline);
@@ -846,7 +935,7 @@ private:
     void afterDelete (bool ok, const juce::File& f)
     {
         if (! ok) { setStatus (juce::String::fromUTF8 ("Konnte nicht löschen: ") + f.getFileName()); return; }
-        if (mode.getSelectedId() == 6) selectTone (toneList.getSelectedRow());
+        if (mode.getSelectedId() == 5) selectTone (toneList.getSelectedRow());
         else for (auto& m : models) if (m.file == f) m.saved = false;
         modelList.repaint(); updateInfo();
         setStatus (juce::String::fromUTF8 ("Gelöscht: ") + f.getFileName());
@@ -873,7 +962,7 @@ private:
             if (safe == nullptr || res != 1) return;
             bool ok = true;
             for (auto& d : dirs) ok = (d.moveToTrash() || d.deleteRecursively()) && ok;
-            if (mode.getSelectedId() == 6) loadLocalTones(); else { for (auto& m : models) m.saved = false; modelList.repaint(); updateInfo(); }
+            if (mode.getSelectedId() == 5) loadLocalTones(); else { for (auto& m : models) m.saved = false; modelList.repaint(); updateInfo(); }
             setStatus (ok ? juce::String::fromUTF8 ("Ton gelöscht.") : juce::String::fromUTF8 ("Nicht alles konnte gelöscht werden."));
         });
     }
@@ -960,7 +1049,10 @@ private:
     bool pagedList = false, hasMore = false, loading = false;
     int nextPage = 1, totalCount = 0;
     std::vector<ModelRow> models;
-    juce::ComboBox kind;
+    juce::ComboBox kind, sortBox, sizeBox, formatBox;
+    juce::ToggleButton verifiedBtn { juce::String::fromUTF8 ("Nur geprüfte") }, calibratedBtn { "Kalibriert" };
+    juce::TextEditor creatorEd;
+    bool serverFiltered = false;
     juce::String loginCode;
     juce::Rectangle<int> toneArea, modelArea, codeArea, picArea;
 };

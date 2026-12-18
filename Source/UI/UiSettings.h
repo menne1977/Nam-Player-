@@ -23,10 +23,19 @@ namespace UiSettings
     void applySkin (const Skin& s);
     bool loadSkinFile (const juce::File& f, juce::String& error);   // .dtmskin laden und anwenden
     bool saveSkinFile (const juce::File& f);                        // aktuelle Farben speichern
+    // Grafiken (Bilder im Design): beim Start laden, entfernen, Vorlage fuer andere KIs schreiben
+    bool loadSkinImages (juce::String* report = nullptr);
+    void clearSkinImages();
+    juce::File activeSkinFile();
+    juce::File writeSkinTemplate (const juce::Image& screenshotOfUi);
 
     // Ansicht
     double getScale();                 // 1.0 = 1280 x 920
     void setScale (double s);
+    // Start-Groesse: 0 = immer 100 % (passt es nicht auf den Bildschirm: so gross wie moeglich),
+    // 1 = zuletzt gewaehlte Groesse, 2 = Bildschirm ausfuellen
+    int getStartMode();
+    void setStartMode (int m);
 
     // Startbild
     bool splashEnabled();

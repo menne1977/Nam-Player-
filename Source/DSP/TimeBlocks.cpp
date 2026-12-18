@@ -149,13 +149,19 @@ void DelayBlock::process (float* L, float* R, int n, bool& stereo) noexcept
 // ================================================================== Hall
 static const float fdnMs[8] = { 29.7f, 37.1f, 41.1f, 43.7f, 53.3f, 59.9f, 67.1f, 79.3f };
 static const float diffMs[4] = { 4.7f, 3.6f, 12.7f, 9.3f };
+// Allpaesse in den Rueckkopplungen (teilerfremde Laengen)
+static const float loopApMs[8] = { 3.1f, 4.3f, 5.3f, 6.7f, 7.9f, 8.9f, 10.1f, 11.3f };
+// Fruehe Reflexionen fuer den Raum: Zeit (ms) und Pegel je Seite
+static const float erMsL[6] = { 4.3f, 9.7f, 14.1f, 21.3f, 28.9f, 37.3f }, erGL[6] = { 0.42f, -0.33f, 0.27f, -0.22f, 0.17f, -0.12f };
+static const float erMsR[6] = { 5.9f, 11.3f, 17.7f, 23.9f, 31.1f, 41.7f }, erGR[6] = { -0.38f, 0.31f, -0.26f, 0.21f, -0.16f, 0.11f };
 
 void ReverbBlock::prepare (double sampleRate, int maxBlock)
 {
     sr = sampleRate; maxBlockSize = maxBlock;
     for (auto& l : lines) l.prepare ((int) (0.25 * sr));
-    pre.prepare ((int) (0.3 * sr));
+    pre.prepare ((int) (0.4 * sr));   // Vorverzoegerung bis 250 ms + fruehe Reflexionen
     for (auto& a : diff) a.d.prepare ((int) (0.05 * sr));
+    for (auto& a : loopAp) a.d.prepare ((int) (0.04 * sr));
     for (auto& s : springLine) s.prepare ((int) (0.12 * sr));
     for (int i = 0; i < N; ++i) mods[(size_t) i].setRate (0.13 + 0.07 * i, sr);
     shimmerPS.prepare (sr, 80.0f);
@@ -170,6 +176,7 @@ void ReverbBlock::reset()
     for (auto& l : lines) l.clear();
     pre.clear();
     for (auto& a : diff) a.d.clear();
+    for (auto& a : loopAp) a.d.clear();
     for (auto& s : springLine) s.clear();
     for (auto& c : springAp) c.fill (0);
 }
@@ -178,7 +185,9 @@ void ReverbBlock::paramsChanged()
 {
     type = (int) param (pType);
     const float size = param (pSize) / 10.0f;
-    static const float typeScale[] = { 0.32f, 1.0f, 0.62f, 1.0f, 1.15f };
+    // Raum war frueher sehr kurz (Leitungen ab ca. 8 ms) und klang dadurch blechern. Jetzt laenger,
+    // der kleine Raumeindruck kommt von den fruehen Reflexionen.
+    static const float typeScale[] = { 0.58f, 1.0f, 0.72f, 1.0f, 1.15f };
     sizeScale = typeScale[juce::jlimit (0, 4, type)] * (0.55f + 0.9f * size);
     shimmerAmt = type == 4 ? param (pShimmer) / 100.0f : 0.0f;
     const float rt = std::max (0.1f, param (pDecay));
@@ -193,6 +202,11 @@ void ReverbBlock::paramsChanged()
     {
         diff[(size_t) k].len = diffMs[k] * (type == 2 ? 0.8f : 1.0f) * (0.4f + 0.6f * size) * 0.001f * (float) sr;
         diff[(size_t) k].g = 0.45f + 0.3f * dif;
+    }
+    for (int k = 0; k < N; ++k)
+    {
+        loopAp[(size_t) k].len = loopApMs[k] * (0.5f + 0.5f * size) * 0.001f * (float) sr;
+        loopAp[(size_t) k].g = 0.25f + 0.35f * dif;
     }
     modDepth = param (pMod) / 10.0f * 0.0007f * (float) sr;
     for (auto& h : outHp) h.highPass (param (pLowCut), 0.7071, sr);
@@ -255,8 +269,14 @@ void ReverbBlock::process (float* L, float* R, int n, bool& stereo) noexcept
             {
                 const float md = modDepth * mods[(size_t) k].value (0);
                 mods[(size_t) k].advance();
-                o[(size_t) k] = damp[(size_t) k].lp (lines[(size_t) k].readCubic (len[(size_t) k] + md + 2.0f));
-                sum += o[(size_t) k];
+                float v = damp[(size_t) k].lp (lines[(size_t) k].readCubic (len[(size_t) k] + md + 2.0f));
+                auto& ap = loopAp[(size_t) k];
+                const float d = ap.d.read (ap.len);
+                const float w = v + ap.g * d;
+                ap.d.push (w);
+                v = d - ap.g * w;
+                o[(size_t) k] = v;
+                sum += v;
             }
             const float hh = sum * (2.0f / N);
             float sh = 0.0f;
@@ -276,8 +296,12 @@ void ReverbBlock::process (float* L, float* R, int n, bool& stereo) noexcept
             if (type == 0)
             {
                 // fruehe Reflexionen im Raum
-                oL += 0.35f * (pre.read (preS + 0.007f * (float) sr) - 0.6f * pre.read (preS + 0.019f * (float) sr));
-                oR += 0.35f * (pre.read (preS + 0.011f * (float) sr) - 0.6f * pre.read (preS + 0.023f * (float) sr));
+                const float es = 0.001f * (float) sr * (0.6f + 0.8f * param (pSize) / 10.0f);
+                for (int t = 0; t < 6; ++t)
+                {
+                    oL += 0.55f * erGL[t] * pre.read (preS + erMsL[t] * es);
+                    oR += 0.55f * erGR[t] * pre.read (preS + erMsR[t] * es);
+                }
             }
         }
         oL = outHp[0].process (oL);
