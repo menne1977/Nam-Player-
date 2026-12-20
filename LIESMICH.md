@@ -332,3 +332,9 @@ Jedes Bild ist freiwillig. `"deckkraft"` (0 bis 1) legt fest, wie stark die Flä
 - **Pegel einmessen** (Werkzeuge): neu „Automatischer Pegel (alle Modelle)“ – Aus / bei Modellen mit Pegelangabe / bei allen (ohne Angabe +12 dBu), dazu „Interface-Vorlage“ mit typischen dBu-Werten (Richtwerte; genau misst „Pegel messen“).
 - **Doppel-Spur** (Werkzeuge → Doppel-Spur): macht aus einer gespielten Gitarre eine breite Stereo-Spur wie zweimal eingespielt (zwei leicht verzögerte, minimal verstimmte Kopien links/rechts). An/Aus, Breite 40/70/100 %, Verzögerung 8/12/18 ms. Im Dual-Betrieb mit „A links / B rechts“ ist sie aus.
 - Abtastrate: Modelle laufen intern mit ihrer Trainingsrate (meist 48 kHz, automatisch umgerechnet), IRs werden beim Laden auf die Programmrate gebracht – das war schon eingebaut.
+
+## Version 2.3 – Rig-Profile (Amp + Box als eigene Datei)
+- **Werkzeuge → Rig-Profile → „Aktuelles Rig als Profil speichern“**: der aktuelle Sound (Amp-Modelle, Boxen/IRs, Effekte, alle Regler, Split-Rack) wird als **eine** Datei `.dtmrig` gespeichert.
+- Die benutzten `.nam`-Modelle, IR-WAVs und eigenen Effekte werden **mit eingepackt**. Das Profil klingt auch auf einem anderen Rechner, ohne dass die Originaldateien da sind.
+- **„Rig-Profil laden“** packt die Dateien nach `Dokumente/NAM Player/Rigs/<Name>/` aus und stellt den Sound her. „Ordner Rigs öffnen“ zeigt den Ablageort.
+- Dateien, die beim Speichern nicht mehr vorhanden sind, werden gemeldet und nicht mitgespeichert.

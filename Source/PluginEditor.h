@@ -52,6 +52,8 @@ private:
     void showChannel (int ch);
     void refreshDualButtons();
     void showMixPanel();
+    void rigAction (int what);   // 60 speichern, 61 laden, 62 Ordner oeffnen
+    std::unique_ptr<juce::FileChooser> rigChooser;
     std::unique_ptr<Tips::RaiseOnClick> raiseOnClick;
     juce::TextButton dualButton { "DUAL-KANAL" }, chanAButton { "KANAL A" }, chanBButton { "KANAL B" }, mixButton { juce::String::fromUTF8 ("CROSS / PEGEL  ▾") };
     juce::SharedResourcePointer<TitanLookAndFeel> lnf;

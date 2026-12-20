@@ -6,6 +6,7 @@
 #include "../Source/UI/Tone3000Window.h"
 #include "../Source/UI/BlockEditor.h"
 #include "../Source/DSP/IrBank.h"
+#include "../Source/Core/RigBundle.h"
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
 
@@ -292,6 +293,31 @@ int main (int argc, char** argv)
         }
         juce::Logger::writeToLog ("DOPPELSPUR Differenz/Summe " + juce::String (10.0 * std::log10 (dsum / (ssum + 1e-12) + 1e-12), 1) + " dB (0 = voll breit)");
         tp->globalParam ("dbl")->setValueNotifyingHost (0.0f);
+    }
+
+    {   // Rig-Profil: Rundlauf mit Dateien
+        auto tmp = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("rigtest");
+        tmp.deleteRecursively(); tmp.createDirectory();
+        auto wav = tmp.getChildFile ("box.wav");
+        auto nam = tmp.getChildFile ("amp.nam");
+        juce::MemoryBlock blob; for (int i = 0; i < 5000; ++i) blob.append (&i, 4);
+        wav.replaceWithData (blob.getData(), blob.getSize());
+        nam.replaceWithText ("{\"version\":\"0.5.0\"}");
+        juce::ValueTree pre ("DTMPreset");
+        juce::ValueTree s0 ("Slot"); s0.setProperty ("namFile", nam.getFullPathName(), nullptr); s0.setProperty ("ir0", wav.getFullPathName(), nullptr); s0.setProperty ("ir1", "/gibt/es/nicht.wav", nullptr);
+        pre.appendChild (s0, nullptr);
+        juce::String info, err;
+        auto rf = tmp.getChildFile ("test.dtmrig");
+        const bool ok1 = dtm::RigBundle::save (pre, "RigTest", rf, info);
+        wav.deleteFile(); nam.deleteFile();
+        juce::ValueTree back;
+        const bool ok2 = dtm::RigBundle::load (rf, back, err);
+        juce::File w2 (back.getChild (0).getProperty ("ir0").toString());
+        juce::MemoryBlock rd; w2.loadFileAsData (rd);
+        juce::Logger::writeToLog ("RIG save=" + juce::String ((int) ok1) + " load=" + juce::String ((int) ok2) + " [" + info + "] ir0=" + w2.getFullPathName()
+                                  + " gleich=" + juce::String ((int) (rd == blob)) + " nam=" + juce::String ((int) juce::File (back.getChild (0).getProperty ("namFile").toString()).existsAsFile())
+                                  + " ir1=" + back.getChild (0).getProperty ("ir1").toString());
+        dtm::RigBundle::rigsFolder().getChildFile ("test").deleteRecursively();
     }
 
     ed->setSize (640, 460);

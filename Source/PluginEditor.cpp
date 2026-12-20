@@ -5,6 +5,7 @@
 #include "UI/UiSettings.h"
 #include "UI/ColourWindow.h"
 #include "UI/Tips.h"
+#include "Core/RigBundle.h"
 
 namespace dtm
 {
@@ -146,6 +147,13 @@ void TitanEditor::attach (TitanProcessor& p)
         m.addItem (2, juce::String::fromUTF8 ("Pegel einmessen (Interface)"));
         m.addItem (3, juce::String::fromUTF8 ("Spuren aufnehmen & Platz-Assistent (Gitarre + Bass)"));
         {
+            juce::PopupMenu rm;
+            rm.addItem (60, juce::String::fromUTF8 ("Aktuelles Rig als Profil speichern (Amp + Box in einer Datei) …"));
+            rm.addItem (61, juce::String::fromUTF8 ("Rig-Profil laden …"));
+            rm.addItem (62, juce::String::fromUTF8 ("Ordner „Rigs“ öffnen"));
+            m.addSubMenu (juce::String::fromUTF8 ("Rig-Profile (Amp + Box als eigene Datei)"), rm);
+        }
+        {
             juce::PopupMenu dm;
             const bool on = mainProc.globalParam ("dbl")->getValue() > 0.5f;
             const float amt = mainProc.globalParam ("dblamt")->getValue();
@@ -210,6 +218,7 @@ void TitanEditor::attach (TitanProcessor& p)
                              if (r == 41) mainProc.getAutoTone().setEnabled (! mainProc.getAutoTone().isEnabled());
                              if (r == 42) mainProc.getAutoTone().clear();
                              if (r >= 30 && r <= 32) mainProc.globalParam ("monstr")->setValueNotifyingHost (r == 30 ? 1.0f : r == 31 ? 0.75f : 0.5f);
+                             if (r >= 60 && r <= 62) rigAction (r);
                              if (r == 1) { metronomeOverlay->setVisible (true); metronomeOverlay->toFront (false); }
                              if (r == 2) { calibrationOverlay->setVisible (true); calibrationOverlay->toFront (false); }
                              if (r == 3)
@@ -586,5 +595,47 @@ void TitanEditor::resized()
     splash.toFront (false);
     // Groesse merken (fuer "Start: zuletzt gewaehlte Groesse"), aber nicht die Startgroesse selbst
     if (getWidth() > 0 && ! startingUp) UiSettings::setScale ((double) getWidth() / designW);
+}
+} // namespace dtm
+
+namespace dtm
+{
+void TitanEditor::rigAction (int what)
+{
+    auto folder = RigBundle::rigsFolder();
+    if (what == 62) { folder.startAsProcess(); return; }
+    auto info = [] (const juce::String& title, const juce::String& text, bool warn)
+    {
+        juce::AlertWindow::showMessageBoxAsync (warn ? juce::MessageBoxIconType::WarningIcon : juce::MessageBoxIconType::InfoIcon, title, text);
+    };
+    if (what == 60)
+    {
+        rigChooser = std::make_unique<juce::FileChooser> (juce::String::fromUTF8 ("Rig-Profil speichern"),
+                                                          folder.getChildFile (RigBundle::safeName (act->getCurrentPresetName()) + ".dtmrig"), "*.dtmrig");
+        rigChooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                                     | juce::FileBrowserComponent::warnAboutOverwriting,
+                                 [this, info] (const juce::FileChooser& fc)
+                                 {
+                                     auto f = fc.getResult();
+                                     if (f == juce::File()) return;
+                                     if (! f.hasFileExtension ("dtmrig")) f = f.withFileExtension ("dtmrig");
+                                     const auto name = f.getFileNameWithoutExtension();
+                                     juce::String msg;
+                                     const bool ok = RigBundle::save (act->createPresetTree (name), name, f, msg);
+                                     info ("Rig-Profil", ok ? juce::String::fromUTF8 ("Gespeichert: ") + f.getFileName() + "\n" + msg : msg, ! ok);
+                                 });
+        return;
+    }
+    rigChooser = std::make_unique<juce::FileChooser> (juce::String::fromUTF8 ("Rig-Profil laden"), folder, "*.dtmrig");
+    rigChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                             [this, info] (const juce::FileChooser& fc)
+                             {
+                                 auto f = fc.getResult();
+                                 if (f == juce::File()) return;
+                                 juce::ValueTree t;
+                                 juce::String err;
+                                 if (! RigBundle::load (f, t, err)) { info ("Rig-Profil", err, true); return; }
+                                 act->applyPresetTree (t);
+                             });
 }
 } // namespace dtm
