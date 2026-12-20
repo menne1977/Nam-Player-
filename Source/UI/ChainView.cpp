@@ -165,7 +165,7 @@ juce::String blockSubtitle (TitanProcessor& p, int slot)
     switch (t)
     {
         case BlockType::IrLoader: if (auto* b = p.getSlotBlock (slot)) return b->getStatusText(); return "leer";
-        case BlockType::NamPedal: case BlockType::NamAmp: case BlockType::NamCab: case BlockType::Plugin: case BlockType::Custom: case BlockType::Airwindows:
+        case BlockType::NamPedal: case BlockType::NamAmp: case BlockType::NamCab: case BlockType::NamSet: case BlockType::Plugin: case BlockType::Custom: case BlockType::Airwindows:
             if (auto* b = p.getSlotBlock (slot))
                 return b->isResourceLoaded() ? b->getStatusText().upToFirstOccurrenceOf ("  |", false, false) : juce::String ("leer");
             return {};

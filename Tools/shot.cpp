@@ -7,6 +7,7 @@
 #include "../Source/UI/BlockEditor.h"
 #include "../Source/DSP/IrBank.h"
 #include "../Source/Core/RigBundle.h"
+#include "../Source/DSP/NamSetBlock.h"
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
 
@@ -318,6 +319,47 @@ int main (int argc, char** argv)
                                   + " gleich=" + juce::String ((int) (rd == blob)) + " nam=" + juce::String ((int) juce::File (back.getChild (0).getProperty ("namFile").toString()).existsAsFile())
                                   + " ir1=" + back.getChild (0).getProperty ("ir1").toString());
         dtm::RigBundle::rigsFolder().getChildFile ("test").deleteRecursively();
+    }
+
+    {   // Regler-Set: drei Linear-Modelle mit Verstaerkung 0.25 / 0.5 / 1.0
+        auto tmp = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("settest");
+        tmp.deleteRecursively(); tmp.createDirectory();
+        std::vector<dtm::NamSetFile::Item> items;
+        const float gains[3] = { 0.25f, 0.5f, 1.0f };
+        for (int i = 0; i < 3; ++i)
+        {
+            auto txt = juce::String ("{\"version\":\"0.5.0\",\"architecture\":\"Linear\",\"config\":{\"receptive_field\":1,\"bias\":false},\"weights\":[") + juce::String (gains[i]) + "],\"sample_rate\":48000}";
+            dtm::NamSetFile::Item it; it.pos = i * 5.0f; it.name = "Gain" + juce::String (i * 5) + ".nam";
+            it.data.append (txt.toRawUTF8(), txt.getNumBytesAsUTF8());
+            items.push_back (std::move (it));
+        }
+        juce::String err;
+        auto sf = tmp.getChildFile ("t.dtmset");
+        const bool w = dtm::NamSetFile::write (sf, "T", items, err);
+        dtm::NamSetBlock blk;
+        blk.prepare (48000.0, 512);
+        const bool l = blk.loadSet (sf, err);
+        juce::String res;
+        for (float pos : { 0.0f, 2.5f, 5.0f, 7.5f, 10.0f })
+        {
+            std::array<float, 16> norm {};
+            const auto& inf = dtm::BlockRegistry::get().info (dtm::BlockType::NamSet);
+            for (size_t i = 0; i < inf.params.size(); ++i) norm[i] = inf.params[i].toNorm (inf.params[i].def);
+            norm[7] = inf.params[7].toNorm (pos);
+            dtm::BlockContext ctx;
+            float buf[512];
+            float last = 0;
+            for (int k = 0; k < 40; ++k)
+            {
+                for (int i = 0; i < 512; ++i) buf[i] = 0.5f;
+                blk.update (norm.data(), ctx);
+                bool st = false; float R[512] = {};
+                blk.process (buf, R, 512, st);
+                last = buf[511];
+            }
+            res += " pos" + juce::String (pos, 1) + "=" + juce::String (last, 3);
+        }
+        juce::Logger::writeToLog ("REGLERSET w=" + juce::String ((int) w) + " l=" + juce::String ((int) l) + " " + err + res + " | " + blk.getStatusText());
     }
 
     ed->setSize (640, 460);

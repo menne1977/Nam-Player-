@@ -11,7 +11,7 @@ namespace RigBundle
 {
 inline bool isFileKey (const juce::String& k)
 {
-    if (k == "namFile" || k == "nam" || k == "effFile") return true;
+    if (k == "namFile" || k == "nam" || k == "effFile" || k == "setFile") return true;
     return k.startsWith ("ir") && k.length() > 2 && k.substring (2).containsOnly ("0123456789");
 }
 

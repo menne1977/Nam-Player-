@@ -1,3 +1,4 @@
+#include "../DSP/NamSetBlock.h"
 #include "../DSP/CustomBlock.h"
 #include "../DSP/AirwindowsBlock.h"
 #include "Chain.h"
@@ -31,6 +32,7 @@ std::unique_ptr<Block> createBlock (BlockType t, BlockFactoryContext& ctx)
         case BlockType::NamPedal:
         case BlockType::NamAmp:
         case BlockType::NamCab:     return std::make_unique<NamBlock> (t);
+        case BlockType::NamSet:     return std::make_unique<NamSetBlock>();
         case BlockType::ParamEQ:    return std::make_unique<ParamEQBlock>();
         case BlockType::GraphicEQ:  return std::make_unique<GraphicEQBlock>();
         case BlockType::Chorus:     return std::make_unique<ChorusBlock>();

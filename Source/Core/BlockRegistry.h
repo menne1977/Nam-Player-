@@ -24,6 +24,7 @@ enum class BlockType : int
     Custom,   // eigener Effekt (.dtmeff)
     TitanZerre, // DTM Titan Zerre: eigener Verzerrer, Dreiband mit anschlagsabhaengiger Haerte, trocken
     Airwindows, // Airwindows-Effekt (MIT), Auswahl ueber die Varianten
+    NamSet, // Regler-Set: mehrere NAM-Modelle in einer Datei (.dtmset), ein Regler blendet dazwischen
     Count
 };
 

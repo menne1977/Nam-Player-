@@ -325,6 +325,14 @@ BlockRegistry::BlockRegistry()
     def (BlockType::NamCab, "namcab", "NAM Cab / Full Rig", "NAM CAB", Category::Nam,
          "Neural Amp Modeler: Box- oder Full-Rig-Profil (.nam) bzw. WAV-IR.", namParams, false, true);
 
+    {
+        auto setParams = namParams;
+        setParams.push_back (K ("pos", "Regler (Gain/Stufe)", 5.0f));
+        def (BlockType::NamSet, "namset", "NAM Regler-Set", "NAM SET", Category::Nam,
+             "Mehrere NAM-Modelle desselben Geräts in einer Datei (.dtmset). Der Regler blendet zwischen den Stufen, z. B. Gain 2 bis 8. Erstellen: Werkzeuge → Rig-Profile → Regler-Set erstellen.",
+             setParams, false, true);
+    }
+
     def (BlockType::ParamEQ, "peq", "Parametrischer EQ", "P-EQ", Category::Filter,
          "Low-/High-Shelf, zwei parametrische Mitten, Tiefen- und Höhenschnitt.",
          { F ("lowcut", "Tiefenschnitt", 20.0f, 500.0f, 20.0f, "Hz", 80.0f, 0),
@@ -650,6 +658,7 @@ BlockRegistry::BlockRegistry()
     V ("NAM Pedal", BlockType::NamPedal);
     V ("NAM Amp", BlockType::NamAmp);
     V ("NAM Cab / Full Rig", BlockType::NamCab);
+    V ("NAM Regler-Set (mehrere Modelle, ein Regler)", BlockType::NamSet);
 
     V ("Wah (Expression 1)", BlockType::Wah, { { "ctrl", 0 } });
     V ("Auto-Wah", BlockType::Wah, { { "ctrl", 2 }, { "q", 4 } });

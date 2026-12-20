@@ -338,3 +338,9 @@ Jedes Bild ist freiwillig. `"deckkraft"` (0 bis 1) legt fest, wie stark die Flä
 - Die benutzten `.nam`-Modelle, IR-WAVs und eigenen Effekte werden **mit eingepackt**. Das Profil klingt auch auf einem anderen Rechner, ohne dass die Originaldateien da sind.
 - **„Rig-Profil laden“** packt die Dateien nach `Dokumente/NAM Player/Rigs/<Name>/` aus und stellt den Sound her. „Ordner Rigs öffnen“ zeigt den Ablageort.
 - Dateien, die beim Speichern nicht mehr vorhanden sind, werden gemeldet und nicht mitgespeichert.
+
+## Version 2.4 – Regler-Set, Hilfetexte an/aus
+- **NAM Regler-Set** (neuer Baustein, Kategorie NAM): mehrere `.nam`-Modelle desselben Geräts in einer Datei `.dtmset`. Ein Regler (0–10) blendet zwischen den zwei benachbarten Stufen; nur diese zwei werden gerechnet. Eingang, Ausgang, EQ und Pegel-Schalter gelten für alle Stufen.
+- **Erstellen:** Werkzeuge → Rig-Profile → „Regler-Set erstellen“, mehrere `.nam` wählen. Steht am Dateinamen-Ende eine Zahl (Gain5, Drive 7.5), wird sie als Stufe benutzt, sonst werden die Modelle nach Namen gleichmäßig verteilt. Die Modelle werden in die Datei eingepackt (max. 12 Stufen).
+- **Laden:** Baustein „NAM Regler-Set“ einfügen und die `.dtmset` laden. Der Regler lässt sich per MIDI-Learn oder Expression-Pedal steuern.
+- **Hilfetexte** beim Überfahren mit der Maus: Werkzeuge → „Hilfetexte beim Überfahren mit der Maus (an/aus)“. Die Einstellung bleibt gespeichert.

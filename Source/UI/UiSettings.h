@@ -38,6 +38,8 @@ namespace UiSettings
     void setStartMode (int m);
 
     // Startbild
+    bool helpEnabled();            // Hilfetexte beim Ueberfahren mit der Maus
+    void setHelpEnabled (bool on);
     bool splashEnabled();
     void setSplashEnabled (bool on);
     juce::File splashImageFile();      // leer = eingebautes Bild

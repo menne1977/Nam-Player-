@@ -9,6 +9,7 @@
 #include "../DSP/DriveBlocks.h"
 #include "../DSP/UtilityBlocks.h"
 #include "../DSP/NamBlock.h"
+#include "../DSP/NamSetBlock.h"
 #include "../DSP/PluginHostBlock.h"
 #include "../DSP/CustomBlock.h"
 #include "../DSP/AirwindowsBlock.h"
@@ -417,7 +418,7 @@ void BlockEditor::stepIR (int dir)
         if (onChanged) onChanged();
         return;
     }
-    const bool isNamType = t0 == BlockType::NamPedal || t0 == BlockType::NamAmp || t0 == BlockType::NamCab;
+    const bool isNamType = t0 == BlockType::NamPedal || t0 == BlockType::NamAmp || t0 == BlockType::NamCab || t0 == BlockType::NamSet;
     if (t0 != BlockType::None && t0 != BlockType::Plugin && t0 != BlockType::IrLoader && t0 != BlockType::Custom && ! isNamType)
     {
         // Alle anderen Effekte: durch die Auswahl derselben Kategorie blaettern (z. B. alle Hall-Effekte)
@@ -629,6 +630,7 @@ void BlockEditor::loadFile()
     juce::String filter = "*.wav;*.aif;*.aiff";
     juce::File start = proc.getPresets().getUserIRFolder();
     juce::String title = "Impulsantwort (WAV) laden";
+    if (t == BlockType::NamSet) { filter = "*.dtmset"; start = NamSetFile::setsFolder(); title = juce::String::fromUTF8 ("Regler-Set laden"); }
     if (t == BlockType::NamPedal || t == BlockType::NamAmp || t == BlockType::NamCab)
     {
         filter = t == BlockType::NamCab ? "*.nam;*.wav" : "*.nam";
@@ -696,7 +698,8 @@ void BlockEditor::rebuild (bool force)
     const auto& info = BlockRegistry::get().info (t);
     loadButton.setVisible (! empty && info.hasFile);
     const bool isNam = t == BlockType::NamPedal || t == BlockType::NamAmp || t == BlockType::NamCab;
-    const bool isAw = t != BlockType::None && ! isNam && t != BlockType::IrLoader && t != BlockType::Custom, isIr = t == BlockType::IrLoader;
+    const bool isSet = t == BlockType::NamSet;
+    const bool isAw = t != BlockType::None && ! isNam && ! isSet && t != BlockType::IrLoader && t != BlockType::Custom, isIr = t == BlockType::IrLoader;
     irPrev.setVisible (t != BlockType::None && (isNam || isAw || isIr));
     irNext.setVisible (t != BlockType::None && (isNam || isAw || isIr));
     irPrev.setTooltip (isAw ? juce::String::fromUTF8 ("Vorheriger Effekt") : isIr ? juce::String::fromUTF8 ("Vorherige IR aus demselben Ordner (für die zuletzt gewählte Box)") : juce::String::fromUTF8 ("Vorheriges NAM-Modell aus demselben Ordner"));

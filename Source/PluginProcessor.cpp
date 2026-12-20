@@ -4,6 +4,7 @@
 #include "PluginEditor.h"
 #include "DSP/IrBank.h"
 #include "DSP/NamBlock.h"
+#include "DSP/NamSetBlock.h"
 #include "DSP/PluginHostBlock.h"
 
 namespace dtm
@@ -624,6 +625,16 @@ bool TitanProcessor::loadSlotFile (int slot, const juce::File& f, juce::String& 
         if (chain.isPrepared()) nb->prepareIfNeeded (chain.getSampleRate(), chain.getMaxBlock());
         if (! nb->loadModel (f, error)) return false;
         chain.setBlock (slot, std::move (nb));
+        presetDirty = true;
+        sendChangeMessage();
+        return true;
+    }
+    if (t == BlockType::NamSet)
+    {
+        auto sb = std::make_unique<NamSetBlock>();
+        if (chain.isPrepared()) sb->prepareIfNeeded (chain.getSampleRate(), chain.getMaxBlock());
+        if (! sb->loadSet (f, error)) return false;
+        chain.setBlock (slot, std::move (sb));
         presetDirty = true;
         sendChangeMessage();
         return true;

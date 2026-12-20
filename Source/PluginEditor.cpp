@@ -6,6 +6,7 @@
 #include "UI/ColourWindow.h"
 #include "UI/Tips.h"
 #include "Core/RigBundle.h"
+#include "DSP/NamSetBlock.h"
 
 namespace dtm
 {
@@ -60,7 +61,7 @@ TitanEditor::TitanEditor (TitanProcessor& p)
     if (juce::JUCEApplicationBase::isStandaloneApp()) raiseOnClick = std::make_unique<Tips::RaiseOnClick> (*this);
     attach (mainProc);
     refreshDualButtons();
-    tooltips = std::make_unique<juce::TooltipWindow> (this, 700);
+    if (UiSettings::helpEnabled()) tooltips = std::make_unique<juce::TooltipWindow> (this, 700);
 
     setResizable (true, true);
     setResizeLimits (designW / 2 - 40, designH / 2 - 30, designW * 5 / 2, designH * 5 / 2);
@@ -145,11 +146,13 @@ void TitanEditor::attach (TitanProcessor& p)
         juce::PopupMenu m;
         m.addItem (1, juce::String::fromUTF8 ("Metronom (BPM, Klick, Tap-Tempo)"));
         m.addItem (2, juce::String::fromUTF8 ("Pegel einmessen (Interface)"));
+        m.addItem (70, juce::String::fromUTF8 ("Hilfetexte beim Überfahren mit der Maus (an/aus)"), true, tooltips != nullptr);
         m.addItem (3, juce::String::fromUTF8 ("Spuren aufnehmen & Platz-Assistent (Gitarre + Bass)"));
         {
             juce::PopupMenu rm;
             rm.addItem (60, juce::String::fromUTF8 ("Aktuelles Rig als Profil speichern (Amp + Box in einer Datei) …"));
             rm.addItem (61, juce::String::fromUTF8 ("Rig-Profil laden …"));
+            rm.addItem (63, juce::String::fromUTF8 ("Regler-Set erstellen (mehrere .nam → eine Datei) …"));
             rm.addItem (62, juce::String::fromUTF8 ("Ordner „Rigs“ öffnen"));
             m.addSubMenu (juce::String::fromUTF8 ("Rig-Profile (Amp + Box als eigene Datei)"), rm);
         }
@@ -218,7 +221,14 @@ void TitanEditor::attach (TitanProcessor& p)
                              if (r == 41) mainProc.getAutoTone().setEnabled (! mainProc.getAutoTone().isEnabled());
                              if (r == 42) mainProc.getAutoTone().clear();
                              if (r >= 30 && r <= 32) mainProc.globalParam ("monstr")->setValueNotifyingHost (r == 30 ? 1.0f : r == 31 ? 0.75f : 0.5f);
-                             if (r >= 60 && r <= 62) rigAction (r);
+                             if (r >= 60 && r <= 63) rigAction (r);
+                             if (r == 70)
+                             {
+                                 const bool on = tooltips == nullptr;
+                                 UiSettings::setHelpEnabled (on);
+                                 tooltips.reset();
+                                 if (on) tooltips = std::make_unique<juce::TooltipWindow> (this, 700);
+                             }
                              if (r == 1) { metronomeOverlay->setVisible (true); metronomeOverlay->toFront (false); }
                              if (r == 2) { calibrationOverlay->setVisible (true); calibrationOverlay->toFront (false); }
                              if (r == 3)
@@ -608,6 +618,69 @@ void TitanEditor::rigAction (int what)
     {
         juce::AlertWindow::showMessageBoxAsync (warn ? juce::MessageBoxIconType::WarningIcon : juce::MessageBoxIconType::InfoIcon, title, text);
     };
+    if (what == 63)
+    {
+        rigChooser = std::make_unique<juce::FileChooser> (juce::String::fromUTF8 ("Mehrere .nam-Dateien desselben Geräts wählen (z. B. Gain 2, 4, 6, 8)"),
+                                                          mainProc.getPresets().getUserNamFolder(), "*.nam");
+        rigChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
+                                     | juce::FileBrowserComponent::canSelectMultipleItems,
+                                 [this, info] (const juce::FileChooser& fc)
+                                 {
+                                     auto files = fc.getResults();
+                                     if (files.size() < 2) { if (files.size() == 1) info ("Regler-Set", juce::String::fromUTF8 ("Bitte mindestens 2 Modelle wählen."), true); return; }
+                                     if (files.size() > 12) { info ("Regler-Set", juce::String::fromUTF8 ("Höchstens 12 Modelle pro Set."), true); return; }
+                                     // Zahl am Ende des Dateinamens (Gain5, Drive 7.5 ...) als Stufe; sonst nach Namen sortiert gleichmäßig verteilt
+                                     auto numberOf = [] (const juce::File& f, double& v)
+                                     {
+                                         auto s = f.getFileNameWithoutExtension().replaceCharacter (',', '.');
+                                         int e = s.length();
+                                         while (e > 0 && ! juce::CharacterFunctions::isDigit (s[e - 1])) --e;
+                                         if (e == 0) return false;
+                                         int b = e;
+                                         while (b > 0 && (juce::CharacterFunctions::isDigit (s[b - 1]) || s[b - 1] == '.')) --b;
+                                         v = s.substring (b, e).getDoubleValue();
+                                         return true;
+                                     };
+                                     std::vector<std::pair<double, juce::File>> list;
+                                     bool allNum = true;
+                                     for (auto& f : files) { double v = 0; if (! numberOf (f, v)) allNum = false; list.push_back ({ v, f }); }
+                                     if (! allNum)
+                                     {
+                                         std::sort (list.begin(), list.end(), [] (auto& a, auto& b) { return a.second.getFileName().compareNatural (b.second.getFileName()) < 0; });
+                                         for (size_t i = 0; i < list.size(); ++i) list[i].first = (double) i;
+                                     }
+                                     else std::sort (list.begin(), list.end(), [] (auto& a, auto& b) { return a.first < b.first; });
+                                     const double lo = list.front().first, hi = list.back().first;
+                                     if (hi - lo < 1.0e-9) { info ("Regler-Set", juce::String::fromUTF8 ("Die Stufen sind alle gleich."), true); return; }
+                                     std::vector<NamSetFile::Item> items;
+                                     for (auto& e : list)
+                                     {
+                                         NamSetFile::Item it;
+                                         it.pos = (float) ((e.first - lo) / (hi - lo) * 10.0);
+                                         it.name = e.second.getFileName();
+                                         e.second.loadFileAsData (it.data);
+                                         if (it.data.getSize() == 0) { info ("Regler-Set", juce::String::fromUTF8 ("Nicht lesbar: ") + it.name, true); return; }
+                                         items.push_back (std::move (it));
+                                     }
+                                     const auto base = files[0].getParentDirectory().getFileName();
+                                     const auto sets = NamSetFile::setsFolder();
+                                     rigChooser = std::make_unique<juce::FileChooser> (juce::String::fromUTF8 ("Regler-Set speichern"), sets.getChildFile (NamSetFile::safeName (base) + ".dtmset"), "*.dtmset");
+                                     rigChooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                                                                  | juce::FileBrowserComponent::warnAboutOverwriting,
+                                                              [info, items = std::move (items), allNum] (const juce::FileChooser& fc2)
+                                                              {
+                                                                  auto out = fc2.getResult();
+                                                                  if (out == juce::File()) return;
+                                                                  if (! out.hasFileExtension ("dtmset")) out = out.withFileExtension ("dtmset");
+                                                                  juce::String err;
+                                                                  if (! NamSetFile::write (out, out.getFileNameWithoutExtension(), items, err)) { info ("Regler-Set", err, true); return; }
+                                                                  info ("Regler-Set", juce::String::fromUTF8 ("Gespeichert: ") + out.getFileName() + " (" + juce::String ((int) items.size()) + juce::String::fromUTF8 (" Stufen, ")
+                                                                        + (allNum ? juce::String::fromUTF8 ("Stufen aus den Zahlen im Dateinamen") : juce::String::fromUTF8 ("gleichmäßig nach Dateinamen verteilt"))
+                                                                        + juce::String::fromUTF8 (").\nLaden: Baustein „NAM Regler-Set“ einfügen und Datei laden."), false);
+                                                              });
+                                 });
+        return;
+    }
     if (what == 60)
     {
         rigChooser = std::make_unique<juce::FileChooser> (juce::String::fromUTF8 ("Rig-Profil speichern"),
