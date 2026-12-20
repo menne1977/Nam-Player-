@@ -734,9 +734,22 @@ void MetronomeOverlay::paint (juce::Graphics& g)
 }
 
 // ================================================================== Pegel einmessen
-CalibrationOverlay::CalibrationOverlay (TitanProcessor& p) : Overlay (680, 500), proc (p)
+CalibrationOverlay::CalibrationOverlay (TitanProcessor& p) : Overlay (680, 570), proc (p)
 {
     title = juce::String::fromUTF8 ("PEGEL EINMESSEN");
+    autoBox.addItem (juce::String::fromUTF8 ("Aus (nur Schalter am NAM-Baustein)"), 1);
+    autoBox.addItem (juce::String::fromUTF8 ("An: bei allen Modellen mit Pegelangabe"), 2);
+    autoBox.addItem (juce::String::fromUTF8 ("An: bei allen Modellen (ohne Angabe +12 dBu)"), 3);
+    autoBox.setSelectedId (NamBlock::getAutoLevelMode() + 1, juce::dontSendNotification);
+    autoBox.setTooltip (juce::String::fromUTF8 ("Stellt den Eingang bei jedem geladenen Modell automatisch so ein, wie das Modell aufgenommen wurde (Interface-Pegel minus Modell-Pegel). Sonst wird der Eingang nur dort angepasst, wo „Pegel aus Modell“ am Baustein an ist."));
+    autoBox.onChange = [this] { NamBlock::setAutoLevelMode (autoBox.getSelectedId() - 1); };
+    addAndMakeVisible (autoBox);
+    presetBox.addItem (juce::String::fromUTF8 ("Typische Werte (Richtwert)"), 1);
+    for (int v : { 8, 10, 12, 14, 16, 18, 20 }) presetBox.addItem ("+" + juce::String (v) + " dBu", 100 + v);
+    presetBox.setSelectedId (1, juce::dontSendNotification);
+    presetBox.setTooltip (juce::String::fromUTF8 ("Richtwerte für den Interface-Eingangspegel bei 0 dBFS. Der echte Wert steht im Handbuch und hängt vom Gain-Regler ab – am genauesten ist „Pegel messen“."));
+    presetBox.onChange = [this] { const int id = presetBox.getSelectedId(); if (id >= 100) refSlider.setValue ((double) (id - 100), juce::sendNotificationSync); };
+    addAndMakeVisible (presetBox);
     refSlider.setSliderStyle (juce::Slider::LinearHorizontal);
     refSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 80, 24);
     refSlider.setRange (-10.0, 30.0, 0.5);
@@ -805,6 +818,14 @@ void CalibrationOverlay::resized()
     auto refRow = p.removeFromBottom (28);
     refRow.removeFromLeft (300);
     refSlider.setBounds (refRow);
+    p.removeFromBottom (8);
+    auto presetRow = p.removeFromBottom (28);
+    presetRow.removeFromLeft (300);
+    presetBox.setBounds (presetRow);
+    p.removeFromBottom (8);
+    auto autoRow = p.removeFromBottom (28);
+    autoRow.removeFromLeft (300);
+    autoBox.setBounds (autoRow);
     close.setBounds (bottom.removeFromRight (120));
     bottom.removeFromRight (10);
     resetBtn.setBounds (bottom.removeFromRight (150));
@@ -826,8 +847,14 @@ void CalibrationOverlay::paint (juce::Graphics& g)
         auto outRow = area.removeFromBottom (28);
         area.removeFromBottom (8);
         auto refRow = area.removeFromBottom (28);
+        area.removeFromBottom (8);
+        auto presetRow = area.removeFromBottom (28);
+        area.removeFromBottom (8);
+        auto autoRow = area.removeFromBottom (28);
         g.setFont (Fonts::body (14.0f));
         g.setColour (Theme::text);
+        g.drawText (String::fromUTF8 ("Interface-Vorlage"), presetRow.removeFromLeft (290), Justification::centredLeft);
+        g.drawText (String::fromUTF8 ("Automatischer Pegel (alle Modelle)"), autoRow.removeFromLeft (290), Justification::centredLeft);
         g.drawText (String::fromUTF8 ("NAM: Interface-Pegel bei 0 dBFS"), refRow.removeFromLeft (290), Justification::centredLeft);
         g.drawText (String::fromUTF8 ("Messung: Ausgang bei 0 dBFS"), outRow.removeFromLeft (290), Justification::centredLeft);
         g.setFont (Fonts::body (13.0f));
@@ -836,7 +863,7 @@ void CalibrationOverlay::paint (juce::Graphics& g)
                                             : String::fromUTF8 ("Lautsprecher aus! Kabel Ausgang L → Gitarreneingang, Lautstärke am Interface voll, Testton an, dann „Pegel messen“."),
                     msgRow, Justification::centredLeft);
     }
-    p.removeFromBottom (156);
+    p.removeFromBottom (156 + 72);
     // Skala: -60 .. 0 dBFS (Eingang vor dem Eingangsregler, also Interface-Pegel)
     auto bar = p.removeFromTop (46).reduced (0, 6).translated (0, 30);
     auto xOf = [&] (float db) { return (float) bar.getX() + (float) bar.getWidth() * juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f); };

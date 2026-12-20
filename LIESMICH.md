@@ -326,3 +326,9 @@ Jedes Bild ist freiwillig. `"deckkraft"` (0 bis 1) legt fest, wie stark die Flä
 - **Abhör-Korrektur** (Werkzeuge → Abhör-Korrektur): gleicht den Ausgang an Box oder Kopfhörer an – JBL 104, beyerdynamic DT 880, Blackstar ID:Core 10, Studio-Monitor, Kopfhörer allgemein, Laptop. Stärke 100/75/50 %. Die Kurven sind Schätzwerte, keine Messungen.
 - **Auto-Klang** (Werkzeuge → Auto-Klang): 10 Sekunden normal spielen, das Programm vergleicht das Spektrum mit einer CD-ähnlichen Zielkurve und stellt einen 8-Band-Ausgleich (max. ±6 dB) ein. An/Aus und Zurücksetzen im selben Menü; wird mit dem Projekt gespeichert.
 - **IR-Loader**: jede Box wird beim Laden automatisch auf gleiche Lautstärke gebracht (vorher wurden Boxen sehr leise).
+
+## Version 2.2 – Automatischer Pegel und Doppel-Spur
+
+- **Pegel einmessen** (Werkzeuge): neu „Automatischer Pegel (alle Modelle)“ – Aus / bei Modellen mit Pegelangabe / bei allen (ohne Angabe +12 dBu), dazu „Interface-Vorlage“ mit typischen dBu-Werten (Richtwerte; genau misst „Pegel messen“).
+- **Doppel-Spur** (Werkzeuge → Doppel-Spur): macht aus einer gespielten Gitarre eine breite Stereo-Spur wie zweimal eingespielt (zwei leicht verzögerte, minimal verstimmte Kopien links/rechts). An/Aus, Breite 40/70/100 %, Verzögerung 8/12/18 ms. Im Dual-Betrieb mit „A links / B rechts“ ist sie aus.
+- Abtastrate: Modelle laufen intern mit ihrer Trainingsrate (meist 48 kHz, automatisch umgerechnet), IRs werden beim Laden auf die Programmrate gebracht – das war schon eingebaut.

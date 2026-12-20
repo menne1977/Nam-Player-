@@ -80,6 +80,7 @@ private:
     TitanProcessor& proc;
     juce::TextButton testBtn { juce::String::fromUTF8 ("Testton ausgeben") }, resetBtn { juce::String::fromUTF8 ("Spitze löschen") }, close { juce::String::fromUTF8 ("Schließen") };
     juce::Slider refSlider;   // Interface-Bezugspegel fuer "Pegel aus Modell" (NAM)
+    juce::ComboBox autoBox, presetBox;   // Automatischer Pegel, typische Interface-Werte
     juce::Slider outSlider;   // Interface-Ausgangspegel bei 0 dBFS (fuer die Messung)
     juce::TextButton measureBtn { juce::String::fromUTF8 ("Pegel messen") };
     juce::String measureMsg;

@@ -192,6 +192,8 @@ int main (int argc, char** argv)
         if (auto* te = dynamic_cast<dtm::TitanEditor*> (ed.get())) te->testShow (0, "dual");
         if (auto* b = dynamic_cast<juce::Button*> (find (ed.get(), "KANAL A"))) if (b->onClick) b->onClick();
         save (*ed, "dual_a.png");
+        if (auto* te = dynamic_cast<dtm::TitanEditor*> (ed.get())) te->testShow (0, "calib");
+        save (*ed, "calib.png");
     }
 
     // ---- Abhoer-Korrektur: Rosa-Rauschen-aehnliches Signal, Pegel je Profil
@@ -272,6 +274,24 @@ int main (int argc, char** argv)
             }
             juce::Logger::writeToLog ("IRPEGEL Amplitude " + juce::String (amp, 3) + " -> " + juce::String (10.0 * std::log10 (eout / ein + 1e-20), 1) + " dB");
         }
+    }
+
+    // ---- Doppel-Spur: Mono-Eingang -> links/rechts muessen verschieden sein, Summe bleibt etwa gleich laut
+    {
+        tp->globalParam ("dual")->setValueNotifyingHost (0.0f);
+        tp->globalParam ("dbl")->setValueNotifyingHost (1.0f);
+        juce::AudioBuffer<float> b (2, 256);
+        juce::MidiBuffer m;
+        juce::Random rnd (11);
+        double dsum = 0, ssum = 0;
+        for (int k = 0; k < 160; ++k)
+        {
+            for (int i = 0; i < 256; ++i) { const float v = 0.2f * (rnd.nextFloat() - 0.5f); b.setSample (0, i, v); b.setSample (1, i, v); }
+            p->processBlock (b, m);
+            if (k > 60) for (int i = 0; i < 256; ++i) { const double d = b.getSample (0, i) - b.getSample (1, i); const double s = b.getSample (0, i) + b.getSample (1, i); dsum += d * d; ssum += s * s; }
+        }
+        juce::Logger::writeToLog ("DOPPELSPUR Differenz/Summe " + juce::String (10.0 * std::log10 (dsum / (ssum + 1e-12) + 1e-12), 1) + " dB (0 = voll breit)");
+        tp->globalParam ("dbl")->setValueNotifyingHost (0.0f);
     }
 
     ed->setSize (640, 460);

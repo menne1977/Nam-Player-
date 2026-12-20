@@ -3,6 +3,7 @@
 #include "Core/Chain.h"
 #include "DSP/MonitorEq.h"
 #include "DSP/AutoTone.h"
+#include "DSP/DoubleTrack.h"
 #include "Core/SplitRack.h"
 #include "Core/MidiMapper.h"
 #include "Core/PresetManager.h"
@@ -198,6 +199,11 @@ private:
     std::atomic<float>* monStrP = nullptr;
     MonitorEq monitorEq;
     AutoTone autoTone;
+    DoubleTrack doubleTrack;
+    std::atomic<float>* dblP = nullptr;
+    std::atomic<float>* dblAmtP = nullptr;
+    std::atomic<float>* dblTimeP = nullptr;
+    std::atomic<float>* dblDetP = nullptr;
     juce::AudioBuffer<float> dualBufA, dualBufB;
     juce::MidiBuffer emptyMidi;
     std::atomic<float>* exp1P = nullptr;

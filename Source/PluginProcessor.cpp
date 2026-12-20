@@ -21,6 +21,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout TitanProcessor::createLayout
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "outband", 1 }, "Lautsprecher-Band am Ausgang", false));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "platzon", 1 }, "Platz-Weiche aktiv", false));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "inch", 1 }, "Eingangskanal", StringArray { "Links / 1", "Rechts / 2", "Summe" }, 0));
+    layout.add (std::make_unique<AudioParameterBool> (ParameterID { "dbl", 1 }, "Doppel-Spur (Stereo)", false));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "dblamt", 1 }, "Doppel-Spur Staerke", NormalisableRange<float> (0.0f, 1.0f), 0.7f));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "dbltime", 1 }, "Doppel-Spur Verzoegerung", NormalisableRange<float> (4.0f, 25.0f, 0.5f), 12.0f, AudioParameterFloatAttributes().withLabel ("ms")));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "dbldet", 1 }, "Doppel-Spur Tonhoehe", NormalisableRange<float> (0.0f, 1.0f), 0.5f));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "monitor", 1 }, "Abhoer-Korrektur", StringArray { "Aus", "JBL 104", "DT 880", "Blackstar ID:Core 10", "Studio-Monitor", "Kopfhoerer", "Laptop" }, 0));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "monstr", 1 }, "Abhoer-Korrektur Staerke", NormalisableRange<float> (0.0f, 1.0f), 1.0f));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "dual", 1 }, "Dual-Kanal (Eingang A + B)", false));
@@ -107,6 +111,10 @@ TitanProcessor::TitanProcessor (bool asChannelB)
     platzOnP = apvts.getRawParameterValue ("platzon");
     inChanP = apvts.getRawParameterValue ("inch");
     dualP = apvts.getRawParameterValue ("dual");
+    dblP = apvts.getRawParameterValue ("dbl");
+    dblAmtP = apvts.getRawParameterValue ("dblamt");
+    dblTimeP = apvts.getRawParameterValue ("dbltime");
+    dblDetP = apvts.getRawParameterValue ("dbldet");
     monitorP = apvts.getRawParameterValue ("monitor");
     monStrP = apvts.getRawParameterValue ("monstr");
     dualCrossP = apvts.getRawParameterValue ("dcross");
@@ -196,6 +204,7 @@ void TitanProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     }
     monitorEq.prepare (sampleRate);
     autoTone.prepare (sampleRate);
+    doubleTrack.prepare (sampleRate);
 }
 
 void TitanProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -208,6 +217,11 @@ void TitanProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         forceChannels = 0;
         processEngine (buffer, midi);
     }
+    // Doppel-Spur (breiter Stereo-Gitarrensound); bei "A links / B rechts" im Dual-Betrieb aus
+    if (! isB && buffer.getNumChannels() > 1 && dblP->load (std::memory_order_relaxed) >= 0.5f
+        && ! (channelB != nullptr && dualP->load() >= 0.5f && dualOutP->load() >= 0.5f))
+        doubleTrack.process (buffer.getWritePointer (0), buffer.getWritePointer (1), buffer.getNumSamples(),
+                             dblTimeP->load(), dblAmtP->load(), dblDetP->load());
     // Auto-Klang und Abhoer-Korrektur ganz am Ausgang (nur Haupt-Prozessor)
     if (! isB && buffer.getNumChannels() > 0)
         autoTone.process (buffer.getWritePointer (0), buffer.getNumChannels() > 1 ? buffer.getWritePointer (1) : nullptr, buffer.getNumSamples());

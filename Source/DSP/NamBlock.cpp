@@ -22,6 +22,7 @@ enum NamP { pIn, pOut, pBass, pMid, pTreble, pNormalize, pModelLevel };
 static std::atomic<float> gRefDbu { 12.0f };
 static std::atomic<float> gOutDbu { 16.0f };
 static std::atomic<int> gRefVersion { 0 };
+static std::atomic<int> gAutoLevel { 0 };   // 0 = nur wo "Pegel aus Modell" an ist, 1 = bei allen Modellen mit Pegelangabe, 2 = bei allen (ohne Angabe: +12 dBu)
 
 static juce::File settingsFile()
 {
@@ -35,6 +36,15 @@ static void saveGlobalSettings();
 void NamBlock::setInterfaceRefDbu (float dbu)
 {
     gRefDbu.store (juce::jlimit (-10.0f, 30.0f, dbu));
+    ++gRefVersion;
+    saveGlobalSettings();
+}
+
+int NamBlock::getAutoLevelMode() { return gAutoLevel.load(); }
+
+void NamBlock::setAutoLevelMode (int m)
+{
+    gAutoLevel.store (juce::jlimit (0, 2, m));
     ++gRefVersion;
     saveGlobalSettings();
 }
@@ -55,6 +65,7 @@ static void saveGlobalSettings()
     if (xml == nullptr || ! xml->hasTagName ("DTMEinstellungen")) xml = std::make_unique<juce::XmlElement> ("DTMEinstellungen");
     xml->setAttribute ("interfaceRefDbu", (double) gRefDbu.load());
     xml->setAttribute ("interfaceOutDbu", (double) gOutDbu.load());
+    xml->setAttribute ("autoPegel", gAutoLevel.load());
     xml->writeTo (f);
 }
 
@@ -65,6 +76,7 @@ void NamBlock::loadGlobalSettings()
     {
         gRefDbu.store ((float) xml->getDoubleAttribute ("interfaceRefDbu", 12.0));
         gOutDbu.store ((float) xml->getDoubleAttribute ("interfaceOutDbu", 16.0));
+        gAutoLevel.store (xml->getIntAttribute ("autoPegel", 0));
         ++gRefVersion;
     }
 }
@@ -227,7 +239,11 @@ int NamBlock::getLatency() const { return resampler ? resampler->GetLatency() : 
 void NamBlock::paramsChanged()
 {
     // Pegel aus Modell: Bezugspegel des Interfaces minus Aufnahmepegel des Modells, damit es so stark zerrt wie der echte Amp
-    const float levelDb = (param (pModelLevel) > 0.5f && hasInLevel) ? gRefDbu.load() - inLevelDbu : 0.0f;
+    const int am = gAutoLevel.load();
+    const bool want = param (pModelLevel) > 0.5f || am >= 1;
+    const bool have = hasInLevel || am == 2;
+    const float modelDbu = hasInLevel ? inLevelDbu : 12.0f;   // ohne Angabe im Modell: Standard +12 dBu
+    const float levelDb = (want && have) ? gRefDbu.load() - modelDbu : 0.0f;
     inGain.set (dbToGain (param (pIn) + levelDb));
     const float norm = param (pNormalize) > 0.5f ? loudnessComp : 1.0f;
     outGain.set (dbToGain (param (pOut)) * norm);

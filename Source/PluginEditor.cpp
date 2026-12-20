@@ -146,6 +146,22 @@ void TitanEditor::attach (TitanProcessor& p)
         m.addItem (2, juce::String::fromUTF8 ("Pegel einmessen (Interface)"));
         m.addItem (3, juce::String::fromUTF8 ("Spuren aufnehmen & Platz-Assistent (Gitarre + Bass)"));
         {
+            juce::PopupMenu dm;
+            const bool on = mainProc.globalParam ("dbl")->getValue() > 0.5f;
+            const float amt = mainProc.globalParam ("dblamt")->getValue();
+            const float tm = mainProc.globalParam ("dbltime")->convertFrom0to1 (mainProc.globalParam ("dbltime")->getValue());
+            dm.addItem (50, "Doppel-Spur an", true, on);
+            dm.addSeparator();
+            dm.addItem (51, juce::String::fromUTF8 ("Breite 40 %"), true, amt < 0.55f);
+            dm.addItem (52, juce::String::fromUTF8 ("Breite 70 %"), true, amt >= 0.55f && amt < 0.85f);
+            dm.addItem (53, juce::String::fromUTF8 ("Breite 100 %"), true, amt >= 0.85f);
+            dm.addSeparator();
+            dm.addItem (54, juce::String::fromUTF8 ("Verzögerung 8 ms (eng)"), true, tm < 10.0f);
+            dm.addItem (55, juce::String::fromUTF8 ("Verzögerung 12 ms"), true, tm >= 10.0f && tm < 15.0f);
+            dm.addItem (56, juce::String::fromUTF8 ("Verzögerung 18 ms (weit)"), true, tm >= 15.0f);
+            m.addSubMenu (juce::String::fromUTF8 ("Doppel-Spur (wie zweimal eingespielt)"), dm);
+        }
+        {
             auto& at = mainProc.getAutoTone();
             juce::PopupMenu am;
             am.addItem (40, at.isMeasuring() ? juce::String::fromUTF8 ("Messung läuft … (") + juce::String (at.progressPercent()) + " %)" : juce::String::fromUTF8 ("Messen: 10 Sekunden normal spielen"), ! at.isMeasuring());
@@ -172,6 +188,18 @@ void TitanEditor::attach (TitanProcessor& p)
                              {
                                  auto* mp = mainProc.globalParam ("monitor");
                                  mp->setValueNotifyingHost (mp->convertTo0to1 ((float) (r - 10)));
+                             }
+                             if (r >= 50 && r <= 56)
+                             {
+                                 auto set = [this] (const char* id, float real) { auto* q = mainProc.globalParam (id); q->setValueNotifyingHost (q->convertTo0to1 (real)); };
+                                 if (r == 50) set ("dbl", mainProc.globalParam ("dbl")->getValue() > 0.5f ? 0.0f : 1.0f);
+                                 if (r == 51) set ("dblamt", 0.4f);
+                                 if (r == 52) set ("dblamt", 0.7f);
+                                 if (r == 53) set ("dblamt", 1.0f);
+                                 if (r == 54) set ("dbltime", 8.0f);
+                                 if (r == 55) set ("dbltime", 12.0f);
+                                 if (r == 56) set ("dbltime", 18.0f);
+                                 if (r >= 51) set ("dbl", 1.0f);
                              }
                              if (r == 40)
                              {

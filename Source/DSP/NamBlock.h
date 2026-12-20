@@ -35,6 +35,9 @@ public:
     static void setInterfaceRefDbu (float dbu);                // Message-Thread
     static void loadGlobalSettings();                          // Message-Thread, beim Start
     // Ausgangspegel des Interfaces bei 0 dBFS (fuer die Messung per Kabel Ausgang -> Eingang), z. B. MOTU M2: +16 dBu
+    // Automatischer Pegel fuer alle Modelle: 0 = aus (nur Schalter am Baustein), 1 = wenn das Modell einen Pegel mitbringt, 2 = immer (sonst +12 dBu)
+    static int getAutoLevelMode();
+    static void setAutoLevelMode (int m);
     static float getInterfaceOutDbu();
     static void setInterfaceOutDbu (float dbu);
 
