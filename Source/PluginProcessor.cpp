@@ -24,7 +24,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout TitanProcessor::createLayout
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "inch", 1 }, "Eingangskanal", StringArray { "Links / 1", "Rechts / 2", "Summe" }, 0));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "dbl", 1 }, "Doppel-Spur (Stereo)", false));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "dblamt", 1 }, "Doppel-Spur Staerke", NormalisableRange<float> (0.0f, 1.0f), 0.7f));
-    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "dbltime", 1 }, "Doppel-Spur Verzoegerung", NormalisableRange<float> (4.0f, 25.0f, 0.5f), 12.0f, AudioParameterFloatAttributes().withLabel ("ms")));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "dbltime", 1 }, "Doppel-Spur Verzoegerung", NormalisableRange<float> (0.0f, 100.0f, 0.5f), 12.0f, AudioParameterFloatAttributes().withLabel ("ms")));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "dbldet", 1 }, "Doppel-Spur Tonhoehe", NormalisableRange<float> (0.0f, 1.0f), 0.5f));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "monitor", 1 }, "Abhoer-Korrektur", StringArray { "Aus", "JBL 104", "DT 880", "Blackstar ID:Core 10", "Studio-Monitor", "Kopfhoerer", "Laptop" }, 0));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "monstr", 1 }, "Abhoer-Korrektur Staerke", NormalisableRange<float> (0.0f, 1.0f), 1.0f));

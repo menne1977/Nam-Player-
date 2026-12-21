@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_audio_basics/juce_audio_basics.h>
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -13,7 +14,9 @@ public:
     void prepare (double sr)
     {
         sampleRate = sr;
-        size = (int) (0.06 * sr) + 8;
+        size = (int) (0.13 * sr) + 8;          // bis 100 ms (rechts 1.15x = 115 ms)
+        smoothCoef = std::exp (-1.0 / (0.08 * sr));
+        first = true;
         for (auto& b : buf) b.assign ((size_t) size, 0.0f);
         pos = 0; phaseL = 0.0; phaseR = 0.37;
     }
@@ -22,6 +25,7 @@ public:
     void process (float* l, float* r, int n, float timeMs, float amount, float detune)
     {
         if (size == 0) return;
+        if (first) { curTime = timeMs; curAmount = amount; first = false; }
         const double depthMs = 0.9 * detune;
         const double incL = 2.0 * juce::MathConstants<double>::pi * 0.31 / sampleRate;
         const double incR = 2.0 * juce::MathConstants<double>::pi * 0.43 / sampleRate;
@@ -29,12 +33,15 @@ public:
         {
             const float x = 0.5f * (l[i] + (r != nullptr ? r[i] : l[i]));
             buf[0][(size_t) pos] = x;
-            const double dL = (0.75 * timeMs + depthMs * std::sin (phaseL)) * 0.001 * sampleRate;
-            const double dR = (1.15 * timeMs + depthMs * std::sin (phaseR)) * 0.001 * sampleRate;
+            // Reglerbewegungen weich nachziehen, sonst knackt es beim Drehen
+            curTime = timeMs + (curTime - timeMs) * smoothCoef;
+            curAmount = amount + (curAmount - amount) * smoothCoef;
+            const double dL = std::max (0.0, (0.75 * curTime + depthMs * std::sin (phaseL)) * 0.001 * sampleRate);
+            const double dR = std::max (0.0, (1.15 * curTime + depthMs * std::sin (phaseR)) * 0.001 * sampleRate);
             const float yL = read (dL), yR = read (dR);
             phaseL += incL; phaseR += incR;
             if (++pos >= size) pos = 0;
-            const float a = amount;
+            const float a = (float) curAmount;
             l[i] = (1.0f - a) * x + a * yL;
             if (r != nullptr) r[i] = (1.0f - a) * x + a * yR;
         }
@@ -45,14 +52,17 @@ private:
     {
         double p = (double) pos - delaySamples;
         while (p < 0.0) p += (double) size;
-        const int i0 = (int) p;
+        int i0 = (int) p;
         const float f = (float) (p - i0);
+        if (i0 >= size) i0 -= size;
         const int i1 = (i0 + 1) % size;
         return buf[0][(size_t) i0] * (1.0f - f) + buf[0][(size_t) i1] * f;
     }
 
     double sampleRate = 48000.0, phaseL = 0.0, phaseR = 0.0;
     int size = 0, pos = 0;
+    double smoothCoef = 0.0, curTime = 12.0, curAmount = 0.7;
+    bool first = true;
     std::vector<float> buf[1];
 };
 }

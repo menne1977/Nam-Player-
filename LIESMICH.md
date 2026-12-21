@@ -344,3 +344,7 @@ Jedes Bild ist freiwillig. `"deckkraft"` (0 bis 1) legt fest, wie stark die Flä
 - **Erstellen:** Werkzeuge → Rig-Profile → „Regler-Set erstellen“, mehrere `.nam` wählen. Steht am Dateinamen-Ende eine Zahl (Gain5, Drive 7.5), wird sie als Stufe benutzt, sonst werden die Modelle nach Namen gleichmäßig verteilt. Die Modelle werden in die Datei eingepackt (max. 12 Stufen).
 - **Laden:** Baustein „NAM Regler-Set“ einfügen und die `.dtmset` laden. Der Regler lässt sich per MIDI-Learn oder Expression-Pedal steuern.
 - **Hilfetexte** beim Überfahren mit der Maus: Werkzeuge → „Hilfetexte beim Überfahren mit der Maus (an/aus)“. Die Einstellung bleibt gespeichert.
+
+## Version 2.5 – Doppel-Spur mit Drehknöpfen
+- Werkzeuge → „Doppel-Spur …“ öffnet ein kleines Fenster mit An/Aus und zwei Drehknöpfen: **Breite 0–100 %** und **Verzögerung 0–100 ms** (links 0,75×, rechts 1,15× des eingestellten Werts).
+- Bei 0 ms fast mono, ab etwa 40 ms als Echo hörbar. Reglerbewegungen werden weich nachgezogen.

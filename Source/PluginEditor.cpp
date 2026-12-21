@@ -156,22 +156,7 @@ void TitanEditor::attach (TitanProcessor& p)
             rm.addItem (62, juce::String::fromUTF8 ("Ordner „Rigs“ öffnen"));
             m.addSubMenu (juce::String::fromUTF8 ("Rig-Profile (Amp + Box als eigene Datei)"), rm);
         }
-        {
-            juce::PopupMenu dm;
-            const bool on = mainProc.globalParam ("dbl")->getValue() > 0.5f;
-            const float amt = mainProc.globalParam ("dblamt")->getValue();
-            const float tm = mainProc.globalParam ("dbltime")->convertFrom0to1 (mainProc.globalParam ("dbltime")->getValue());
-            dm.addItem (50, "Doppel-Spur an", true, on);
-            dm.addSeparator();
-            dm.addItem (51, juce::String::fromUTF8 ("Breite 40 %"), true, amt < 0.55f);
-            dm.addItem (52, juce::String::fromUTF8 ("Breite 70 %"), true, amt >= 0.55f && amt < 0.85f);
-            dm.addItem (53, juce::String::fromUTF8 ("Breite 100 %"), true, amt >= 0.85f);
-            dm.addSeparator();
-            dm.addItem (54, juce::String::fromUTF8 ("Verzögerung 8 ms (eng)"), true, tm < 10.0f);
-            dm.addItem (55, juce::String::fromUTF8 ("Verzögerung 12 ms"), true, tm >= 10.0f && tm < 15.0f);
-            dm.addItem (56, juce::String::fromUTF8 ("Verzögerung 18 ms (weit)"), true, tm >= 15.0f);
-            m.addSubMenu (juce::String::fromUTF8 ("Doppel-Spur (wie zweimal eingespielt)"), dm);
-        }
+        m.addItem (50, juce::String::fromUTF8 ("Doppel-Spur (Drehknöpfe: Breite und Verzögerung) …"), true, mainProc.globalParam ("dbl")->getValue() > 0.5f);
         {
             auto& at = mainProc.getAutoTone();
             juce::PopupMenu am;
@@ -200,18 +185,7 @@ void TitanEditor::attach (TitanProcessor& p)
                                  auto* mp = mainProc.globalParam ("monitor");
                                  mp->setValueNotifyingHost (mp->convertTo0to1 ((float) (r - 10)));
                              }
-                             if (r >= 50 && r <= 56)
-                             {
-                                 auto set = [this] (const char* id, float real) { auto* q = mainProc.globalParam (id); q->setValueNotifyingHost (q->convertTo0to1 (real)); };
-                                 if (r == 50) set ("dbl", mainProc.globalParam ("dbl")->getValue() > 0.5f ? 0.0f : 1.0f);
-                                 if (r == 51) set ("dblamt", 0.4f);
-                                 if (r == 52) set ("dblamt", 0.7f);
-                                 if (r == 53) set ("dblamt", 1.0f);
-                                 if (r == 54) set ("dbltime", 8.0f);
-                                 if (r == 55) set ("dbltime", 12.0f);
-                                 if (r == 56) set ("dbltime", 18.0f);
-                                 if (r >= 51) set ("dbl", 1.0f);
-                             }
+                             if (r == 50) showDoublePanel();
                              if (r == 40)
                              {
                                  mainProc.getAutoTone().startMeasure (10.0f);
@@ -323,6 +297,69 @@ private:
 };
 }
 
+namespace
+{
+// Doppel-Spur: An/Aus und zwei Drehknöpfe (Breite 0-100 %, Verzögerung 0-100 ms)
+class DoubleTrackPanel : public juce::Component
+{
+public:
+    explicit DoubleTrackPanel (TitanProcessor& p)
+    {
+        auto* onParam = p.globalParam ("dbl");
+        addAndMakeVisible (on);
+        on.setButtonText (juce::String::fromUTF8 ("Doppel-Spur an"));
+        on.setTooltip (juce::String::fromUTF8 ("Doppel-Spur ein- oder ausschalten"));
+        aOn = std::make_unique<juce::ButtonParameterAttachment> (*onParam, on);
+        auto setup = [this, &p, onParam] (juce::Slider& s, juce::Label& l, const char* text, const char* id, const char* tip,
+                                          std::unique_ptr<juce::SliderParameterAttachment>& at)
+        {
+            addAndMakeVisible (l);
+            l.setText (juce::String::fromUTF8 (text), juce::dontSendNotification);
+            l.setJustificationType (juce::Justification::centred);
+            addAndMakeVisible (s);
+            s.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+            s.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 90, 22);
+            s.setTooltip (juce::String::fromUTF8 (tip));
+            at = std::make_unique<juce::SliderParameterAttachment> (*p.globalParam (id), s);
+            s.onDragStart = [onParam] { if (onParam->getValue() < 0.5f) onParam->setValueNotifyingHost (1.0f); };   // Drehen schaltet ein
+        };
+        setup (width, lWidth, "Breite", "dblamt", "0 % = nur dein Original, 100 % = nur die zwei breiten Kopien", aWidth);
+        setup (time, lTime, "Verzögerung", "dbltime", "Abstand der zweiten Spur: kurz = eng und direkt, lang = hörbares Echo", aTime);
+        width.textFromValueFunction = [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + " %"; };
+        width.valueFromTextFunction = [] (const juce::String& t) { return t.getDoubleValue() / 100.0; };
+        time.textFromValueFunction = [] (double v) { return juce::String (v, 1) + " ms"; };
+        time.valueFromTextFunction = [] (const juce::String& t) { return t.getDoubleValue(); };
+        width.updateText();
+        time.updateText();
+        setSize (300, 190);
+    }
+    void resized() override
+    {
+        auto r = getLocalBounds().reduced (10, 8);
+        on.setBounds (r.removeFromTop (26));
+        auto left = r.removeFromLeft (r.getWidth() / 2);
+        lWidth.setBounds (left.removeFromTop (20));
+        width.setBounds (left);
+        lTime.setBounds (r.removeFromTop (20));
+        time.setBounds (r);
+    }
+private:
+    juce::ToggleButton on;
+    juce::Slider width, time;
+    juce::Label lWidth, lTime;
+    std::unique_ptr<juce::ButtonParameterAttachment> aOn;
+    std::unique_ptr<juce::SliderParameterAttachment> aWidth, aTime;
+};
+} // namespace
+
+void TitanEditor::showDoublePanel()
+{
+    if (doubleBox != nullptr) doubleBox->dismiss();
+    auto panel = std::make_unique<DoubleTrackPanel> (mainProc);
+    auto& box = juce::CallOutBox::launchAsynchronously (std::move (panel), getLocalArea (header.get(), header->getLocalBounds()), this);
+    doubleBox = &box;
+}
+
 void TitanEditor::showMixPanel()
 {
     auto panel = std::make_unique<DualMixPanel> (mainProc);
@@ -331,6 +368,7 @@ void TitanEditor::showMixPanel()
 
 TitanEditor::~TitanEditor()
 {
+    if (doubleBox != nullptr) doubleBox->dismiss();
     Tone3000::close();
     PluginManagerWindow::closeIfOpen();
     backingWindow.reset();

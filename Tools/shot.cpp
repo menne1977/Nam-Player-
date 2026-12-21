@@ -196,6 +196,12 @@ int main (int argc, char** argv)
         save (*ed, "dual_a.png");
         if (auto* te = dynamic_cast<dtm::TitanEditor*> (ed.get())) te->testShow (0, "calib");
         save (*ed, "calib.png");
+        if (auto* te = dynamic_cast<dtm::TitanEditor*> (ed.get()))
+        {
+            if (auto* o = find (ed.get(), juce::String::fromUTF8 ("Schlie\xc3\x9f""en"))) if (auto* bt = dynamic_cast<juce::Button*> (o)) if (bt->onClick) bt->onClick();
+            te->testShow (0, "doppel");
+            save (*ed, "doppel.png");
+        }
     }
 
     // ---- Abhoer-Korrektur: Rosa-Rauschen-aehnliches Signal, Pegel je Profil
@@ -293,6 +299,19 @@ int main (int argc, char** argv)
             if (k > 60) for (int i = 0; i < 256; ++i) { const double d = b.getSample (0, i) - b.getSample (1, i); const double s = b.getSample (0, i) + b.getSample (1, i); dsum += d * d; ssum += s * s; }
         }
         juce::Logger::writeToLog ("DOPPELSPUR Differenz/Summe " + juce::String (10.0 * std::log10 (dsum / (ssum + 1e-12) + 1e-12), 1) + " dB (0 = voll breit)");
+        for (float ms : { 0.0f, 100.0f, 12.0f })   // Extremwerte und schnelles Verstellen: nichts darf ausreissen
+        {
+            auto* t = tp->globalParam ("dbltime");
+            t->setValueNotifyingHost (t->convertTo0to1 (ms));
+            float peak = 0.0f; bool finite = true;
+            for (int k = 0; k < 200; ++k)
+            {
+                for (int i = 0; i < 256; ++i) { const float v = 0.2f * (rnd.nextFloat() - 0.5f); b.setSample (0, i, v); b.setSample (1, i, v); }
+                p->processBlock (b, m);
+                for (int c = 0; c < 2; ++c) for (int i = 0; i < 256; ++i) { const float y = b.getSample (c, i); finite = finite && std::isfinite (y); peak = std::max (peak, std::abs (y)); }
+            }
+            juce::Logger::writeToLog ("DOPPELSPUR " + juce::String (ms) + " ms: Spitze " + juce::String (peak, 3) + (finite ? " ok" : " FEHLER"));
+        }
         tp->globalParam ("dbl")->setValueNotifyingHost (0.0f);
     }
 

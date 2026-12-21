@@ -35,6 +35,7 @@ public:
         if (overlay == "save") saveOverlay->show();
         if (overlay == "metronome") metronomeOverlay->setVisible (true);
         if (overlay == "calib") calibrationOverlay->setVisible (true);
+        if (overlay == "doppel") showDoublePanel();
         if (overlay == "dual") { mainProc.globalParam ("dual")->setValueNotifyingHost (1.0f); refreshDualButtons(); }
         if (overlay == "kanalb") { mainProc.globalParam ("dual")->setValueNotifyingHost (1.0f); refreshDualButtons(); showChannel (1); }
     }
@@ -52,6 +53,8 @@ private:
     void showChannel (int ch);
     void refreshDualButtons();
     void showMixPanel();
+    void showDoublePanel();
+    juce::Component::SafePointer<juce::CallOutBox> doubleBox;
     void rigAction (int what);   // 60 speichern, 61 laden, 62 Ordner oeffnen
     std::unique_ptr<juce::FileChooser> rigChooser;
     std::unique_ptr<Tips::RaiseOnClick> raiseOnClick;
