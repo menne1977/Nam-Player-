@@ -348,3 +348,12 @@ Jedes Bild ist freiwillig. `"deckkraft"` (0 bis 1) legt fest, wie stark die Flä
 ## Version 2.5 – Doppel-Spur mit Drehknöpfen
 - Werkzeuge → „Doppel-Spur …“ öffnet ein kleines Fenster mit An/Aus und zwei Drehknöpfen: **Breite 0–100 %** und **Verzögerung 0–100 ms** (links 0,75×, rechts 1,15× des eingestellten Werts).
 - Bei 0 ms fast mono, ab etwa 40 ms als Echo hörbar. Reglerbewegungen werden weich nachgezogen.
+
+## Version 2.6 – Schwanken-Knopf, gemessene Abhör-Kurven
+- **Doppel-Spur:** dritter Drehknopf **Schwanken 0–100 %**. Bei 0 % (neue Voreinstellung) steht der Klang still, höhere Werte lassen die Kopien leicht in der Tonhöhe schwanken.
+- **Abhör-Korrektur:** neu **beyerdynamic DT 770 Pro**. DT 770 Pro, DT 880 und JBL 104 benutzen jetzt gemessene Kurven statt Schätzwerten. Die Lautstärke wird dabei automatisch abgesenkt, damit nichts übersteuert.
+  - DT 770 Pro / DT 880: Messung oratory1990, Filter aus AutoEq (MIT-Lizenz, Copyright (c) 2018-2022 Jaakko Pasanen).
+  - JBL 104: Messung Audio Science Review, Filter von spinorama.org (Pierre Aubert).
+  - Blackstar, allgemeine Profile und Laptop bleiben Schätzwerte.
+- **Behoben:** Der Testton beim Pegel-Einmessen läuft nicht mehr durch Doppel-Spur, Auto-Klang, Abhör-Korrektur und Dual-Betrieb (die Messung war dadurch falsch).
+- **Behoben:** Auto-Klang kann den Ausgang nicht mehr hart übersteuern.

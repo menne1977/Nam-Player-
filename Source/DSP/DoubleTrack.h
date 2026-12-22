@@ -21,12 +21,11 @@ public:
         pos = 0; phaseL = 0.0; phaseR = 0.37;
     }
 
-    // timeMs: Grundverzoegerung (links ca. 0.75x, rechts 1.15x), amount: 0 = mono/trocken, 1 = nur Kopien, detune: 0..1 (max ca. 5 Cent)
+    // timeMs: Grundverzoegerung (links ca. 0.75x, rechts 1.15x), amount: 0 = mono/trocken, 1 = nur Kopien, detune: 0 = Klang steht still, 1 = max. Schwanken
     void process (float* l, float* r, int n, float timeMs, float amount, float detune)
     {
         if (size == 0) return;
-        if (first) { curTime = timeMs; curAmount = amount; first = false; }
-        const double depthMs = 0.9 * detune;
+        if (first) { curTime = timeMs; curAmount = amount; curDetune = detune; first = false; }
         const double incL = 2.0 * juce::MathConstants<double>::pi * 0.31 / sampleRate;
         const double incR = 2.0 * juce::MathConstants<double>::pi * 0.43 / sampleRate;
         for (int i = 0; i < n; ++i)
@@ -36,10 +35,14 @@ public:
             // Reglerbewegungen weich nachziehen, sonst knackt es beim Drehen
             curTime = timeMs + (curTime - timeMs) * smoothCoef;
             curAmount = amount + (curAmount - amount) * smoothCoef;
+            curDetune = detune + (curDetune - detune) * smoothCoef;
+            const double depthMs = 0.9 * curDetune;
             const double dL = std::max (0.0, (0.75 * curTime + depthMs * std::sin (phaseL)) * 0.001 * sampleRate);
             const double dR = std::max (0.0, (1.15 * curTime + depthMs * std::sin (phaseR)) * 0.001 * sampleRate);
             const float yL = read (dL), yR = read (dR);
             phaseL += incL; phaseR += incR;
+            if (phaseL > juce::MathConstants<double>::twoPi) phaseL -= juce::MathConstants<double>::twoPi;
+            if (phaseR > juce::MathConstants<double>::twoPi) phaseR -= juce::MathConstants<double>::twoPi;
             if (++pos >= size) pos = 0;
             const float a = (float) curAmount;
             l[i] = (1.0f - a) * x + a * yL;
@@ -61,7 +64,7 @@ private:
 
     double sampleRate = 48000.0, phaseL = 0.0, phaseR = 0.0;
     int size = 0, pos = 0;
-    double smoothCoef = 0.0, curTime = 12.0, curAmount = 0.7;
+    double smoothCoef = 0.0, curTime = 12.0, curAmount = 0.7, curDetune = 0.0;
     bool first = true;
     std::vector<float> buf[1];
 };

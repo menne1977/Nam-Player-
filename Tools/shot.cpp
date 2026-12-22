@@ -206,7 +206,7 @@ int main (int argc, char** argv)
 
     // ---- Abhoer-Korrektur: Rosa-Rauschen-aehnliches Signal, Pegel je Profil
     {
-        for (int prof = 0; prof < 7; ++prof)
+        for (int prof = 0; prof < dtm::MonitorEq::numProfiles; ++prof)
         {
             auto* mp = tp->globalParam ("monitor");
             mp->setValueNotifyingHost (mp->convertTo0to1 ((float) prof));
@@ -225,6 +225,51 @@ int main (int argc, char** argv)
             juce::ignoreUnused (lo, hi);
         }
         tp->globalParam ("monitor")->setValueNotifyingHost (0.0f);
+    }
+
+    // ---- Testton: Pegel muss trotz Abhoer-Korrektur, Auto-Klang und Doppel-Spur genau 0.126 sein
+    {
+        auto set = [tp] (const char* id, float v) { auto* q = tp->globalParam (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+        set ("monitor", 7.0f); set ("dbl", 1.0f);
+        tp->getAutoTone().fromString ("1;6,6,6,6,6,6,6,6");
+        juce::AudioBuffer<float> b (2, 256); juce::MidiBuffer m;
+        auto run = [&] (float amp) { float pk = 0; for (int k = 0; k < 80; ++k) { for (int i = 0; i < 256; ++i) { const float v = amp * (float) std::sin (0.13 * (k * 256 + i)); b.setSample (0, i, v); b.setSample (1, i, v); } p->processBlock (b, m); if (k > 30) pk = std::max (pk, b.getMagnitude (0, 256)); } return pk; };
+        tp->setTestTone (true);
+        const float tone = run (0.0f);
+        tp->setTestTone (false);
+        set ("monitor", 0.0f); set ("dbl", 0.0f);
+        const float loud = run (0.9f);
+        juce::Logger::writeToLog ("TESTTON Spitze " + juce::String (tone, 4) + " (soll 0.1260) | Auto-Klang laut: Spitze " + juce::String (loud, 3) + " (muss < 1 sein)");
+        tp->getAutoTone().clear();
+    }
+
+    // ---- Kopfhoerer-Kurven: Frequenzgang des Filters ausgeben (Vergleich mit AutoEq-Messdaten)
+    for (int prof : { 1, 2, 7 })
+    {
+        dtm::MonitorEq eq; eq.prepare (48000.0);
+        float z[64] = {}, z2[64] = {};
+        eq.process (z, z2, 64, prof, 1.0f);
+        juce::String o;
+        for (double f : { 30.0, 60.0, 100.0, 150.0, 200.0, 500.0, 1000.0, 2000.0, 3000.0, 4000.0, 6000.0, 8000.0, 10000.0, 12000.0 }) o += " " + juce::String (f, 0) + ":" + juce::String (eq.responseDb (f) - eq.preampDb(), 2);
+        juce::Logger::writeToLog ("KURVE " + juce::String (prof) + " Absenkung " + juce::String (eq.preampDb(), 2) + " dB |" + o);
+    }
+
+    // ---- Doppel-Spur Schwanken: Dauerton, Pegelverhaeltnis links/rechts ueber 6 s
+    for (float wob : { 0.0f, 0.5f, 1.0f })
+    {
+        dtm::DoubleTrack d; d.prepare (48000.0);
+        double ph = 0; float mn = 1e9f, mx = -1e9f;
+        for (int k = 0; k < 1150; ++k)
+        {
+            float L[256], R[256]; double eL = 0, eR = 0;
+            for (int i = 0; i < 256; ++i) { L[i] = R[i] = 0.3f * (float) std::sin (ph); ph += juce::MathConstants<double>::twoPi * 440.0 / 48000.0; }
+            d.process (L, R, 256, 12.0f, 0.7f, wob);
+            for (int i = 0; i < 256; ++i) { eL += L[i] * L[i]; eR += R[i] * R[i]; }
+            if (k < 30) continue;
+            const float db = (float) (10.0 * std::log10 ((eL + 1e-12) / (eR + 1e-12)));
+            mn = std::min (mn, db); mx = std::max (mx, db);
+        }
+        juce::Logger::writeToLog ("SCHWANKEN " + juce::String (wob, 1) + ": Wandern links/rechts " + juce::String (mx - mn, 2) + " dB");
     }
 
     // ---- Auto-Klang: dunkles Signal messen, Ausgleich muss Hoehen/Mitten anheben

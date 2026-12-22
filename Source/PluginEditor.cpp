@@ -168,7 +168,7 @@ void TitanEditor::attach (TitanProcessor& p)
         {
             juce::PopupMenu mon;
             const int cur = juce::roundToInt (mainProc.globalParam ("monitor")->convertFrom0to1 (mainProc.globalParam ("monitor")->getValue()));
-            for (int i = 0; i < MonitorEq::numProfiles; ++i)
+            for (int i : MonitorEq::menuOrder())
                 mon.addItem (10 + i, juce::String::fromUTF8 (MonitorEq::profileName (i)), true, i == cur);
             mon.addSeparator();
             const float st = mainProc.globalParam ("monstr")->getValue();
@@ -325,30 +325,34 @@ public:
         };
         setup (width, lWidth, "Breite", "dblamt", "0 % = nur dein Original, 100 % = nur die zwei breiten Kopien", aWidth);
         setup (time, lTime, "Verzögerung", "dbltime", "Abstand der zweiten Spur: kurz = eng und direkt, lang = hörbares Echo", aTime);
+        setup (wobble, lWobble, "Schwanken", "dbldet", "0 % = der Klang steht ruhig. Mehr = die Kopien schwanken leicht in der Tonhöhe, wie von Hand gespielt; bei langen Tönen wandert der Klang dann hin und her", aWobble);
+        wobble.textFromValueFunction = [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + " %"; };
+        wobble.valueFromTextFunction = [] (const juce::String& t) { return t.getDoubleValue() / 100.0; };
+        wobble.updateText();
         width.textFromValueFunction = [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + " %"; };
         width.valueFromTextFunction = [] (const juce::String& t) { return t.getDoubleValue() / 100.0; };
         time.textFromValueFunction = [] (double v) { return juce::String (v, 1) + " ms"; };
         time.valueFromTextFunction = [] (const juce::String& t) { return t.getDoubleValue(); };
         width.updateText();
         time.updateText();
-        setSize (300, 190);
+        setSize (430, 190);
     }
     void resized() override
     {
         auto r = getLocalBounds().reduced (10, 8);
         on.setBounds (r.removeFromTop (26));
-        auto left = r.removeFromLeft (r.getWidth() / 2);
-        lWidth.setBounds (left.removeFromTop (20));
-        width.setBounds (left);
-        lTime.setBounds (r.removeFromTop (20));
-        time.setBounds (r);
+        const int w = r.getWidth() / 3;
+        auto place = [&r, w] (juce::Label& l, juce::Slider& s) { auto c = r.removeFromLeft (w); l.setBounds (c.removeFromTop (20)); s.setBounds (c); };
+        place (lWidth, width);
+        place (lTime, time);
+        place (lWobble, wobble);
     }
 private:
     juce::ToggleButton on;
-    juce::Slider width, time;
-    juce::Label lWidth, lTime;
+    juce::Slider width, time, wobble;
+    juce::Label lWidth, lTime, lWobble;
     std::unique_ptr<juce::ButtonParameterAttachment> aOn;
-    std::unique_ptr<juce::SliderParameterAttachment> aWidth, aTime;
+    std::unique_ptr<juce::SliderParameterAttachment> aWidth, aTime, aWobble;
 };
 } // namespace
 

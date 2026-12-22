@@ -25,8 +25,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout TitanProcessor::createLayout
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "dbl", 1 }, "Doppel-Spur (Stereo)", false));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "dblamt", 1 }, "Doppel-Spur Staerke", NormalisableRange<float> (0.0f, 1.0f), 0.7f));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "dbltime", 1 }, "Doppel-Spur Verzoegerung", NormalisableRange<float> (0.0f, 100.0f, 0.5f), 12.0f, AudioParameterFloatAttributes().withLabel ("ms")));
-    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "dbldet", 1 }, "Doppel-Spur Tonhoehe", NormalisableRange<float> (0.0f, 1.0f), 0.5f));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "monitor", 1 }, "Abhoer-Korrektur", StringArray { "Aus", "JBL 104", "DT 880", "Blackstar ID:Core 10", "Studio-Monitor", "Kopfhoerer", "Laptop" }, 0));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "dbldet", 1 }, "Doppel-Spur Schwanken", NormalisableRange<float> (0.0f, 1.0f), 0.0f));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "monitor", 1 }, "Abhoer-Korrektur", StringArray { "Aus", "JBL 104", "DT 880", "Blackstar ID:Core 10", "Studio-Monitor", "Kopfhoerer", "Laptop", "DT 770" }, 0));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "monstr", 1 }, "Abhoer-Korrektur Staerke", NormalisableRange<float> (0.0f, 1.0f), 1.0f));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "dual", 1 }, "Dual-Kanal (Eingang A + B)", false));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "dcross", 1 }, "Cross (Eingang A/B mischen)", NormalisableRange<float> (0.0f, 1.0f), 0.0f));
@@ -210,7 +210,7 @@ void TitanProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
 void TitanProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
-    if (channelB != nullptr && dualP->load (std::memory_order_relaxed) >= 0.5f)
+    if (channelB != nullptr && dualP->load (std::memory_order_relaxed) >= 0.5f && ! testToneOn.load())
         processDual (buffer, midi);
     else
     {
@@ -218,6 +218,8 @@ void TitanProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         forceChannels = 0;
         processEngine (buffer, midi);
     }
+    // Der Testton muss mit exakt bekanntem Pegel heraus: keine Klangbearbeitung dahinter (sonst misst "Pegel messen" falsch)
+    if (testToneOn.load()) return;
     // Doppel-Spur (breiter Stereo-Gitarrensound); bei "A links / B rechts" im Dual-Betrieb aus
     if (! isB && buffer.getNumChannels() > 1 && dblP->load (std::memory_order_relaxed) >= 0.5f
         && ! (channelB != nullptr && dualP->load() >= 0.5f && dualOutP->load() >= 0.5f))
@@ -229,6 +231,17 @@ void TitanProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     if (! isB && buffer.getNumChannels() > 0)
         monitorEq.process (buffer.getWritePointer (0), buffer.getNumChannels() > 1 ? buffer.getWritePointer (1) : nullptr,
                            buffer.getNumSamples(), juce::roundToInt (monitorP->load (std::memory_order_relaxed)), monStrP->load (std::memory_order_relaxed));
+    // Auto-Klang kann um bis zu 6 dB anheben: Spitzen weich abfangen, damit das Interface nicht hart uebersteuert
+    if (! isB && autoTone.isEnabled())
+        for (int c = 0; c < std::min (2, buffer.getNumChannels()); ++c)
+        {
+            float* x = buffer.getWritePointer (c);
+            for (int i = 0; i < buffer.getNumSamples(); ++i)
+            {
+                const float a = std::abs (x[i]);
+                if (a > 0.85f) x[i] = std::copysign (0.85f + 0.14f * std::tanh ((a - 0.85f) / 0.14f), x[i]);
+            }
+        }
 }
 
 // Dual-Betrieb: Eingang A (links) -> Kanal A, Eingang B (rechts) -> Kanal B. "Cross" mischt die beiden Eingaenge
