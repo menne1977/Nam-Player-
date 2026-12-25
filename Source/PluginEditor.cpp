@@ -7,6 +7,7 @@
 #include "UI/Tips.h"
 #include "Core/RigBundle.h"
 #include "DSP/NamSetBlock.h"
+#include "DSP/IrBank.h"
 
 namespace dtm
 {
@@ -61,6 +62,7 @@ TitanEditor::TitanEditor (TitanProcessor& p)
     if (juce::JUCEApplicationBase::isStandaloneApp()) raiseOnClick = std::make_unique<Tips::RaiseOnClick> (*this);
     attach (mainProc);
     refreshDualButtons();
+    IrBank::setTrimLead (UiSettings::getIrVorlauf());
     if (UiSettings::helpEnabled()) tooltips = std::make_unique<juce::TooltipWindow> (this, 700);
 
     setResizable (true, true);
@@ -98,7 +100,7 @@ void TitanEditor::attach (TitanProcessor& p)
     }
     backingWindow.reset();
     tracksWindow.reset();
-    saveOverlay.reset(); calibrationOverlay.reset(); metronomeOverlay.reset(); midiOverlay.reset(); tunerOverlay.reset();
+    irPadOverlay.reset(); saveOverlay.reset(); calibrationOverlay.reset(); metronomeOverlay.reset(); midiOverlay.reset(); tunerOverlay.reset();
     splitPanel.reset(); blockEditor.reset(); chain.reset(); header.reset();
 
     act = &p;
@@ -121,6 +123,12 @@ void TitanEditor::attach (TitanProcessor& p)
     root.addChildComponent (*metronomeOverlay);
     root.addChildComponent (*calibrationOverlay);
     root.addChildComponent (*saveOverlay);
+    irPadOverlay = std::make_unique<IrPadOverlay>();
+    root.addChildComponent (*irPadOverlay);
+    irPadOverlay->onClose = [this] { irPadOverlay->setVisible (false); blockEditor->rebuild (true); splitPanel->refresh(); };
+    auto openPad = [this] (IrPadOverlay::Target t) { irPadOverlay->open (std::move (t)); };
+    blockEditor->onOpenIrPad = openPad;
+    splitPanel->panel.onOpenIrPad = openPad;
 
     chain->onSelect = [this] (int s) { selectSlot (s); showTab (0); };
     blockEditor->onChanged = [this] { chain->refresh(); header->refresh(); };
@@ -146,6 +154,7 @@ void TitanEditor::attach (TitanProcessor& p)
         juce::PopupMenu m;
         m.addItem (1, juce::String::fromUTF8 ("Metronom (BPM, Klick, Tap-Tempo)"));
         m.addItem (2, juce::String::fromUTF8 ("Pegel einmessen (Interface)"));
+        m.addItem (75, juce::String::fromUTF8 ("Vorlauf von Boxen (IR) entfernen – gegen verspäteten Klang (an/aus)"), true, IrBank::getTrimLead());
         m.addItem (70, juce::String::fromUTF8 ("Hilfetexte beim Überfahren mit der Maus (an/aus)"), true, tooltips != nullptr);
         m.addItem (3, juce::String::fromUTF8 ("Spuren aufnehmen & Platz-Assistent (Gitarre + Bass)"));
         {
@@ -196,6 +205,12 @@ void TitanEditor::attach (TitanProcessor& p)
                              if (r == 42) mainProc.getAutoTone().clear();
                              if (r >= 30 && r <= 32) mainProc.globalParam ("monstr")->setValueNotifyingHost (r == 30 ? 1.0f : r == 31 ? 0.75f : 0.5f);
                              if (r >= 60 && r <= 63) rigAction (r);
+                             if (r == 75)
+                             {
+                                 IrBank::setTrimLead (! IrBank::getTrimLead());
+                                 UiSettings::setIrVorlauf (IrBank::getTrimLead());
+                                 mainProc.reloadIrs();
+                             }
                              if (r == 70)
                              {
                                  const bool on = tooltips == nullptr;
@@ -641,7 +656,7 @@ void TitanEditor::resized()
     mixButton.setBounds (tabs.removeFromLeft (170).reduced (2, 2));
     blockEditor->setBounds (r);
     splitPanel->setBounds (r);
-    for (auto* o : std::initializer_list<juce::Component*> { tunerOverlay.get(), midiOverlay.get(), metronomeOverlay.get(), calibrationOverlay.get(), saveOverlay.get() })
+    for (auto* o : std::initializer_list<juce::Component*> { tunerOverlay.get(), midiOverlay.get(), metronomeOverlay.get(), calibrationOverlay.get(), saveOverlay.get(), irPadOverlay.get() })
         o->setBounds (0, 0, designW, designH);
     splash.setBounds (0, 0, designW, designH);
     splash.toFront (false);

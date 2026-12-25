@@ -858,6 +858,14 @@ bool TitanProcessor::loadSplitIr (int lane, int slot, const juce::File& f, juce:
     return true;
 }
 
+void TitanProcessor::reloadIrs()
+{
+    for (int s = 0; s < kNumSlots; ++s)
+        if (auto* ib = dynamic_cast<IrLoaderBlock*> (chain.getBlock (s))) ib->getBank().reloadAll();
+    for (int l = 0; l < SplitRack::kLanes; ++l) split->getIr (l).reloadAll();
+    if (channelB != nullptr) channelB->reloadIrs();
+}
+
 void TitanProcessor::clearSplitIr (int lane, int slot) { split->getIr (lane).clearIR (slot); presetDirty = true; sendChangeMessage(); }
 
 void TitanProcessor::startCapture (double seconds, bool rawStereo)

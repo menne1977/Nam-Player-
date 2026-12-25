@@ -38,6 +38,8 @@ namespace UiSettings
     void setStartMode (int m);
 
     // Startbild
+    bool getIrVorlauf();
+    void setIrVorlauf (bool on);
     bool helpEnabled();            // Hilfetexte beim Ueberfahren mit der Maus
     void setHelpEnabled (bool on);
     bool splashEnabled();

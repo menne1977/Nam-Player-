@@ -20,6 +20,7 @@ public:
     void resized() override;
     void refresh();                       // Namen/Status aktualisieren
     void visibilityChanged() override;
+    std::function<void (IrPadOverlay::Target)> onOpenIrPad;
     static constexpr int preferredHeight = 1010;   // passt komplett hinein, sonst wird gescrollt
 
 private:
@@ -42,6 +43,7 @@ private:
         juce::OwnedArray<ParamControl> namKnobs, wireKnobs, irKnobs;
         std::unique_ptr<ToggleCtl> on, oon, ophase, iron, norm, mlevel;
         juce::ComboBox irMode;
+        juce::TextButton irPad { "4 ECKEN" };
         std::unique_ptr<juce::ParameterAttachment> irModeAttach;
         std::array<BoxUi, IrBank::kSlots> boxes;
         juce::Rectangle<int> area, header, cardNam, cardWire, cardIr;

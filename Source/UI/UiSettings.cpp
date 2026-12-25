@@ -374,6 +374,8 @@ void setScale (double s) { props().setValue ("viewScale", s); }
 int getStartMode() { return juce::jlimit (0, 2, props().getIntValue ("startMode", 0)); }
 void setStartMode (int m) { props().setValue ("startMode", m); }
 
+bool getIrVorlauf() { return props().getBoolValue ("irVorlauf", true); }
+void setIrVorlauf (bool on) { props().setValue ("irVorlauf", on); }
 bool helpEnabled() { return props().getBoolValue ("help", true); }
 void setHelpEnabled (bool on) { props().setValue ("help", on); }
 bool splashEnabled() { return props().getBoolValue ("splash", true); }

@@ -82,6 +82,7 @@ public:
     bool loadSplitNam (int lane, const juce::File& f, juce::String& error);
     void clearSplitNam (int lane);
     bool loadSplitIr (int lane, int slot, const juce::File& f, juce::String& error);
+    void reloadIrs();   // alle Boxen neu einlesen
     void clearSplitIr (int lane, int slot);
     juce::ValueTree createSplitTree() const;
     void applySplitTree (const juce::ValueTree& t);

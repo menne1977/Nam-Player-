@@ -9,6 +9,7 @@
 #include "UI/SplashScreen.h"
 #include "UI/HeaderBar.h"
 #include "UI/Overlays.h"
+#include "UI/IrPadOverlay.h"
 #include "UI/BackingWindow.h"
 #include "UI/TracksWindow.h"
 #include "UI/Tips.h"
@@ -35,6 +36,9 @@ public:
         if (overlay == "save") saveOverlay->show();
         if (overlay == "metronome") metronomeOverlay->setVisible (true);
         if (overlay == "calib") calibrationOverlay->setVisible (true);
+        if (overlay.isEmpty()) { if (doubleBox != nullptr) doubleBox->setVisible (false); calibrationOverlay->setVisible (false); irPadOverlay->setVisible (false); showTab (0); }
+        if (overlay == "irfeld") blockEditor->openIrPad();
+        if (overlay == "split") showTab (1);
         if (overlay == "doppel") showDoublePanel();
         if (overlay == "dual") { mainProc.globalParam ("dual")->setValueNotifyingHost (1.0f); refreshDualButtons(); }
         if (overlay == "kanalb") { mainProc.globalParam ("dual")->setValueNotifyingHost (1.0f); refreshDualButtons(); showChannel (1); }
@@ -82,6 +86,7 @@ private:
     std::unique_ptr<MetronomeOverlay> metronomeOverlay;
     std::unique_ptr<CalibrationOverlay> calibrationOverlay;
     std::unique_ptr<SaveOverlay> saveOverlay;
+    std::unique_ptr<IrPadOverlay> irPadOverlay;
     std::unique_ptr<juce::TooltipWindow> tooltips;
     std::unique_ptr<BackingWindow> backingWindow;
     std::unique_ptr<TracksWindow> tracksWindow;

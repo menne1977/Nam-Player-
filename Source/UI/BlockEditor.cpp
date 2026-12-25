@@ -356,6 +356,9 @@ BlockEditor::BlockEditor (TitanProcessor& p) : proc (p), graph (p)
     addChildComponent (irPrev);
     addChildComponent (irNext);
     addChildComponent (windowButton);
+    addChildComponent (padButton);
+    padButton.setTooltip (juce::String::fromUTF8 ("Vier Boxen in den Ecken: mit einem Punkt stufenlos mischen und abstimmen"));
+    padButton.onClick = [this] { openIrPad(); };
     addChildComponent (addButton);
     addAndMakeVisible (powerButton);
     addAndMakeVisible (status);
@@ -404,6 +407,22 @@ void BlockEditor::showTypeMenu()
 }
 
 // Naechstes/vorheriges NAM-Modell aus dem Ordner des geladenen Modells (alphabetisch)
+void BlockEditor::openIrPad()
+{
+    if (! onOpenIrPad || dynamic_cast<IrLoaderBlock*> (proc.getSlotBlock (slot)) == nullptr) return;
+    IrPadOverlay::Target t;
+    const int s = slot;
+    auto* pr = &proc;
+    t.title = juce::String::fromUTF8 ("VIER-ECKEN-FELD  ·  PLATZ ") + juce::String (s + 1);
+    t.colour = BlockRegistry::categoryColour (Category::Cab);
+    t.folder = proc.getPresets().getUserIRFolder();
+    t.bank = [pr, s]() -> IrBank* { auto* ib = dynamic_cast<IrLoaderBlock*> (pr->getSlotBlock (s)); return ib != nullptr ? &ib->getBank() : nullptr; };
+    t.param = [pr, s] (int p) { return pr->getSlotParam (s, p); };
+    t.load = [pr, s] (int box, const juce::File& f, juce::String& err) { return pr->loadSlotIr (s, box, f, err); };
+    t.clear = [pr, s] (int box) { pr->clearSlotIr (s, box); };
+    onOpenIrPad (std::move (t));
+}
+
 void BlockEditor::stepIR (int dir)
 {
     const auto t0 = proc.getSlotType (slot);
@@ -477,7 +496,7 @@ void BlockEditor::stepIR (int dir)
     {
         auto* ib = dynamic_cast<IrLoaderBlock*> (proc.getSlotBlock (slot));
         if (ib == nullptr) return;
-        const auto f = stepFile (ib->getBank().getFile (irBox), proc.getPresets().getUserIRFolder(), "*.wav;*.aif;*.aiff", dir);
+        const auto f = stepFile (ib->getBank().getFile (irBox), proc.getPresets().getUserIRFolder(), IrBank::filePatterns (true), dir);
         if (f == juce::File()) { status.setText (juce::String::fromUTF8 ("Keine IR-Dateien in diesem Ordner"), juce::dontSendNotification); return; }
         juce::String err;
         if (! proc.loadSlotIr (slot, irBox, f, err)) { status.setText ("Fehler: " + err, juce::dontSendNotification); return; }
@@ -566,7 +585,7 @@ void BlockEditor::loadFile()
             if (r >= 20 && r < 24) { proc.clearSlotIr (slot, r - 20); rebuild (true); return; }
             if (r < 10 || r >= 14) return;
             irBox = r - 10;
-            chooser = std::make_unique<juce::FileChooser> ("Impulsantwort laden", proc.getPresets().getUserIRFolder(), "*.wav;*.aif;*.aiff");
+            chooser = std::make_unique<juce::FileChooser> ("Impulsantwort laden", proc.getPresets().getUserIRFolder(), IrBank::filePatterns());
             chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& fc)
             {
                 const auto f = fc.getResult();
@@ -627,7 +646,7 @@ void BlockEditor::loadFile()
         });
         return;
     }
-    juce::String filter = "*.wav;*.aif;*.aiff";
+    juce::String filter = IrBank::filePatterns();
     juce::File start = proc.getPresets().getUserIRFolder();
     juce::String title = "Impulsantwort (WAV) laden";
     if (t == BlockType::NamSet) { filter = "*.dtmset"; start = NamSetFile::setsFolder(); title = juce::String::fromUTF8 ("Regler-Set laden"); }
@@ -704,6 +723,7 @@ void BlockEditor::rebuild (bool force)
     irNext.setVisible (t != BlockType::None && (isNam || isAw || isIr));
     irPrev.setTooltip (isAw ? juce::String::fromUTF8 ("Vorheriger Effekt") : isIr ? juce::String::fromUTF8 ("Vorherige IR aus demselben Ordner (für die zuletzt gewählte Box)") : juce::String::fromUTF8 ("Vorheriges NAM-Modell aus demselben Ordner"));
     irNext.setTooltip (isAw ? juce::String::fromUTF8 ("Nächster Effekt") : isIr ? juce::String::fromUTF8 ("Nächste IR aus demselben Ordner (für die zuletzt gewählte Box)") : juce::String::fromUTF8 ("Nächstes NAM-Modell aus demselben Ordner"));
+    padButton.setVisible (isIr);
     windowButton.setVisible (t == BlockType::Plugin);
     windowButton.setButtonText (juce::String::fromUTF8 ("VST-Fenster öffnen"));
     loadButton.setButtonText (t == BlockType::Plugin ? juce::String::fromUTF8 ("Plugin laden …")
@@ -788,7 +808,7 @@ void BlockEditor::resized()
     auto r = getLocalBounds().reduced (18, 10);
     auto top = r.removeFromTop (54);
     // Titelbereich links: wird gemalt
-    auto right = top.removeFromRight (520);
+    auto right = top.removeFromRight (padButton.isVisible() ? 690 : 520);
     powerButton.setBounds (right.removeFromRight (60).withSizeKeepingCentre (52, 28));
     right.removeFromRight (10);
     typeButton.setBounds (right.removeFromRight (150).withSizeKeepingCentre (150, 32));
@@ -800,6 +820,7 @@ void BlockEditor::resized()
         irNext.setBounds (right.removeFromRight (40).withSizeKeepingCentre (40, 32));
         irPrev.setBounds (right.removeFromRight (40).withSizeKeepingCentre (40, 32));
         right.removeFromRight (6);
+        if (padButton.isVisible()) padButton.setBounds (right.removeFromRight (170).withSizeKeepingCentre (170, 32));
     }
     status.setBounds (top.withTrimmedLeft (0).removeFromBottom (18).withTrimmedLeft (22));
 

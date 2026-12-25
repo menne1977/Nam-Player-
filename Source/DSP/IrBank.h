@@ -36,6 +36,14 @@ public:
     juce::String getName (int slot) const { return names[(size_t) slot]; }
     juce::String getInfo (int slot) const { return infos[(size_t) slot]; }
     bool isLoaded (int slot) const { return loaded[(size_t) slot].load(); }
+    void reloadAll();                       // geladene Dateien neu einlesen (nach Umschalten von "Vorlauf entfernen")
+    static juce::String filePatterns (bool onlyCertain = false);   // onlyCertain: nur Endungen, die sicher Audio sind (fuer < >)
+    // Mischung im Vier-Ecken-Betrieb: Anteile der 4 Boxen (Summe 1), nur aktive zaehlen
+    static void morphWeights (float oc, float nf, const bool* active, float* w) noexcept;
+    // "Vorlauf entfernen": schneidet alles vor dem Einsatz der Impulsantwort ab
+    static bool getTrimLead();
+    static void setTrimLead (bool on);
+    static int onsetIndex (const float* d, int n);
     bool hasAny() const;
     void saveState (juce::ValueTree& t) const;
     void loadState (const juce::ValueTree& t);

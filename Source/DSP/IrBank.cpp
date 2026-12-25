@@ -49,43 +49,110 @@ void IrBank::reset()
     room.reset();
 }
 
+static std::atomic<bool> gTrimLead { true };
+
+bool IrBank::getTrimLead() { return gTrimLead.load(); }
+void IrBank::setTrimLead (bool on) { gTrimLead.store (on); }
+
+// Einsatz = erster Wert ueber 10 % der Spitze, mit 16 Werten Luft davor (der Anschlag bleibt vollstaendig)
+int IrBank::onsetIndex (const float* d, int n)
+{
+    float peak = 0.0f;
+    for (int i = 0; i < n; ++i) peak = std::max (peak, std::abs (d[i]));
+    for (int i = 0; i < n; ++i)
+        if (std::abs (d[i]) >= 0.1f * peak) return std::max (0, i - 16);
+    return 0;
+}
+
+juce::String IrBank::filePatterns (bool onlyCertain)
+{
+    juce::String p ("*.wav;*.wave;*.aif;*.aiff;*.aifc;*.flac;*.ogg;*.irs");
+    if (! onlyCertain) p << ";*.sdir;*.wir;*.ir;*.air;*.syx;*.kipr;*.tur";
+    return p;
+}
+
+// Entscheidend ist der Inhalt, nicht die Endung: .irs, .sdir, .wir ... sind oft umbenannte WAV/AIFF-Dateien
+static std::unique_ptr<juce::AudioFormatReader> openIrFile (const juce::File& f, juce::String& error)
+{
+    juce::AudioFormatManager fm;
+    fm.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader;
+    if (auto in = f.createInputStream()) reader.reset (fm.createReaderFor (std::unique_ptr<juce::InputStream> (std::move (in))));
+    if (reader == nullptr) reader.reset (fm.createReaderFor (f));
+    if (reader != nullptr && reader->lengthInSamples > 0 && reader->numChannels > 0 && reader->sampleRate > 0) return reader;
+    const auto e = f.getFileExtension().toLowerCase();
+    const auto maker = e == ".syx" || e == ".air" || e == ".ir" ? "Fractal Audio / Hersteller-Format" : e == ".kipr" ? "Kemper" : e == ".tur" ? "Two Notes"
+                     : e == ".sdir" ? "Space Designer" : e == ".wir" ? "Waves" : "";
+    if (juce::String (maker).isNotEmpty())
+        error = juce::String::fromUTF8 ("Geschlossenes Format (") + maker + juce::String::fromUTF8 ("): ") + f.getFileName() + juce::String::fromUTF8 (". Bitte beim Hersteller als WAV exportieren.");
+    else
+        error = juce::String::fromUTF8 ("Keine lesbare Impulsantwort: ") + f.getFileName();
+    return nullptr;
+}
+
 bool IrBank::loadIR (int slot, const juce::File& f, juce::String& error)
 {
     if (slot < 0 || slot >= kSlots) return false;
     if (! f.existsAsFile()) { error = juce::String::fromUTF8 ("Datei nicht gefunden: ") + f.getFullPathName(); return false; }
-    juce::AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<juce::AudioFormatReader> reader (fm.createReaderFor (f));
-    if (reader == nullptr || reader->lengthInSamples <= 0)
-    {
-        error = juce::String::fromUTF8 ("Keine lesbare Impulsantwort (WAV/AIFF): ") + f.getFileName();
-        return false;
-    }
-    const double seconds = (double) reader->lengthInSamples / juce::jmax (1.0, reader->sampleRate);
-    // Energie der Impulsantwort messen: so wird jede Box (auch sehr leise oder laute Dateien) auf gleiche Lautstaerke gebracht
-    {
-        const int len = (int) std::min ((long long) reader->lengthInSamples, (long long) (reader->sampleRate * 4.0));
-        juce::AudioBuffer<float> tmpIr ((int) juce::jmax (1u, reader->numChannels), len);
-        reader->read (&tmpIr, 0, len, 0, true, true);
-        double e = 0.0;
-        for (int ch = 0; ch < tmpIr.getNumChannels(); ++ch)
-        {
-            double ce = 0.0;
-            const float* d = tmpIr.getReadPointer (ch);
-            for (int i = 0; i < len; ++i) ce += (double) d[i] * d[i];
-            e = juce::jmax (e, ce);
-        }
-        irEnergy[(size_t) slot].store ((float) juce::jmax (1.0e-12, e));
-        irRate[(size_t) slot].store ((float) reader->sampleRate);
-    }
+    auto reader = openIrFile (f, error);
+    if (reader == nullptr) return false;
+
+    const double rate = reader->sampleRate;
+    const int len = (int) std::min ((long long) reader->lengthInSamples, (long long) (rate * 30.0));
+    juce::AudioBuffer<float> all ((int) reader->numChannels, len);
+    all.clear();
+    reader->read (&all, 0, len, 0, true, true);
     reader.reset();
-    conv[(size_t) slot]->loadImpulseResponse (f, juce::dsp::Convolution::Stereo::no, juce::dsp::Convolution::Trim::yes, 0,
-                                              juce::dsp::Convolution::Normalise::no);
+
+    // Linker Kanal; ist er (fast) leer, der lauteste
+    auto energyOf = [&] (int ch) { double e = 0.0; const float* d = all.getReadPointer (ch); for (int i = 0; i < len; ++i) e += (double) d[i] * d[i]; return e; };
+    int use = 0;
+    double best = energyOf (0);
+    for (int ch = 1; ch < all.getNumChannels(); ++ch) { const double e = energyOf (ch); if (e > 100.0 * best) { best = e; use = ch; } }
+    if (! std::isfinite (best) || best < 1.0e-14) { error = juce::String::fromUTF8 ("Die Datei ist leer oder beschädigt: ") + f.getFileName(); return false; }
+
+    const int cut = gTrimLead.load() ? onsetIndex (all.getReadPointer (use), len) : 0;
+    juce::AudioBuffer<float> ir (1, len - cut);
+    ir.copyFrom (0, 0, all, use, cut, len - cut);
+    // Auf Spitze 1 bringen: sonst schneidet das Trimmen (-80 dB absolut) leisen Dateien den Ausklang ab
+    ir.applyGain (1.0f / juce::jmax (1.0e-9f, ir.getMagnitude (0, len - cut)));
+
+    // Energie messen: so wird jede Box (auch sehr leise oder laute Dateien) auf gleiche Lautstaerke gebracht
+    double e = 0.0;
+    for (int i = 0; i < len - cut; ++i) e += (double) ir.getSample (0, i) * ir.getSample (0, i);
+    irEnergy[(size_t) slot].store ((float) juce::jmax (1.0e-12, e));
+    irRate[(size_t) slot].store ((float) rate);
+    conv[(size_t) slot]->loadImpulseResponse (std::move (ir), rate, juce::dsp::Convolution::Stereo::no,
+                                              juce::dsp::Convolution::Trim::yes, juce::dsp::Convolution::Normalise::no);
     files[(size_t) slot] = f;
     names[(size_t) slot] = f.getFileNameWithoutExtension();
+    const double seconds = (len - cut) / rate;
     infos[(size_t) slot] = juce::String (seconds, seconds < 1.0 ? 2 : 1) + " s";
     loaded[(size_t) slot].store (true);
     return true;
+}
+
+void IrBank::reloadAll()
+{
+    for (int i = 0; i < kSlots; ++i)
+        if (loaded[(size_t) i].load())
+        {
+            juce::String err;
+            const auto f = files[(size_t) i];
+            loadIR (i, f, err);
+        }
+}
+
+void IrBank::morphWeights (float oc, float nf, const bool* active, float* w) noexcept
+{
+    const float x = clampf ((oc + 100.0f) / 200.0f, 0.0f, 1.0f), y = clampf ((nf + 100.0f) / 200.0f, 0.0f, 1.0f);
+    const float corner[kSlots] = { (1 - x) * (1 - y), x * (1 - y), (1 - x) * y, x * y };
+    float have = 0.0f, sum = 0.0f;
+    for (int i = 0; i < kSlots; ++i) if (active[i]) have += corner[i];
+    // Je naeher der Punkt an einer leeren Ecke liegt, desto gleichmaessiger verteilt sich der Rest (kein Sprung)
+    const float fill = 0.05f * (1.0f - have) * (1.0f - have);
+    for (int i = 0; i < kSlots; ++i) { w[i] = active[i] ? corner[i] + fill : 0.0f; sum += w[i]; }
+    for (int i = 0; i < kSlots; ++i) w[i] = sum > 0.0f ? w[i] / sum : 0.0f;
 }
 
 void IrBank::clearIR (int slot)
@@ -187,18 +254,7 @@ void IrBank::process (const float* in, float* outL, float* outR, int n, const fl
     }
     if (morph)
     {
-        const float x = clampf ((oc + 100.0f) / 200.0f, 0.0f, 1.0f);   // 0 offen, 1 geschlossen
-        const float y = clampf ((nf + 100.0f) / 200.0f, 0.0f, 1.0f);   // 0 nah, 1 fern
-        const float corner[kSlots] = { (1 - x) * (1 - y), x * (1 - y), (1 - x) * y, x * y };
-        float sum = 0.0f;
-        for (int i = 0; i < kSlots; ++i) { w[i] = active[i] ? corner[i] : 0.0f; sum += w[i]; }
-        if (sum < 1.0e-4f)
-        {
-            // gewaehlte Ecke ist leer: gleichmaessig auf die geladenen Boxen verteilen
-            for (int i = 0; i < kSlots; ++i) w[i] = active[i] ? 1.0f : 0.0f;
-            sum = (float) numActive;
-        }
-        for (int i = 0; i < kSlots; ++i) w[i] /= sum;
+        morphWeights (oc, nf, active, w);
     }
     else
         for (int i = 0; i < kSlots; ++i) w[i] = active[i] ? 1.0f : 0.0f;

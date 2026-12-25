@@ -227,6 +227,92 @@ int main (int argc, char** argv)
         tp->globalParam ("monitor")->setValueNotifyingHost (0.0f);
     }
 
+    // ---- Verzoegerung echt messen: gleiche Box als WAV / AIFF / umbenannt, mit und ohne "Vorlauf entfernen"
+    for (int kind = 0; kind < 5; ++kind)
+        for (bool trim : { false, true })
+        {
+            const double fr = kind == 4 ? 96000.0 : kind == 3 ? 44100.0 : 48000.0;
+            const char* ext[] = { "wav", "aif", "sdir", "aif", "irs" };
+            auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lauf." + juce::String (ext[kind]));
+            f.deleteFile();
+            {   // 50 ms Vorlauf mit Grundrauschen -60 dB, dann eine boxaehnliche Antwort
+                juce::Random r (3);
+                const int lead = (int) (0.05 * fr);
+                juce::AudioBuffer<float> b (1, lead + (int) (0.1 * fr));
+                for (int i = 0; i < b.getNumSamples(); ++i)
+                {
+                    const double t = (i - lead) / fr;
+                    b.setSample (0, i, 0.001f * (r.nextFloat() - 0.5f) + (i < lead ? 0.0f : 0.9f * (float) (std::exp (-t * 900.0) * std::cos (6000.0 * t))));
+                }
+                juce::WavAudioFormat wf; juce::AiffAudioFormat af;
+                juce::AudioFormat& fmt = (kind >= 1 && kind <= 3) ? (juce::AudioFormat&) af : (juce::AudioFormat&) wf;
+                std::unique_ptr<juce::FileOutputStream> os (f.createOutputStream());
+                std::unique_ptr<juce::AudioFormatWriter> wr (fmt.createWriterFor (os.get(), fr, 1, 24, {}, 0));
+                if (wr != nullptr) { os.release(); wr->writeFromAudioSampleBuffer (b, 0, b.getNumSamples()); }
+            }
+            dtm::IrBank::setTrimLead (trim);
+            dtm::IrBank bank; bank.prepare (48000.0, 256);
+            juce::String err;
+            const bool ok = bank.loadIR (0, f, err);
+            for (int w = 0; w < 10; ++w) juce::Thread::sleep (50);
+            float rl[dtm::IrBank::kNumParams] = {};
+            rl[dtm::IrBank::pLowCut] = 20.0f; rl[dtm::IrBank::pHighCut] = 20000.0f;
+            std::vector<float> in (256), oL (256), oR (256);
+            int at = -1; float pk = 0;
+            for (int k = 0; k < 160; ++k)
+            {
+                std::fill (in.begin(), in.end(), 0.0f);
+                if (k == 80) in[0] = 1.0f;
+                bank.process (in.data(), oL.data(), oR.data(), 256, rl);
+                for (int i = 0; i < 256; ++i) if (k >= 80 && std::abs (oL[(size_t) i]) > pk) { pk = std::abs (oL[(size_t) i]); at = (k - 80) * 256 + i; }
+            }
+            juce::Logger::writeToLog ("VERZUG " + juce::String (ext[kind]) + " " + juce::String (fr, 0) + " Hz, Vorlauf entfernen " + (trim ? "an " : "aus") + ": geladen " + juce::String ((int) ok) + ", "
+                                      + juce::String (at / 48.0, 2) + " ms " + err);
+        }
+    {
+        auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("kemper.kipr");
+        f.replaceWithText ("kein audio, kein audio, kein audio");
+        dtm::IrBank bank; juce::String err;
+        juce::Logger::writeToLog ("FORMAT kipr: geladen " + juce::String ((int) bank.loadIR (0, f, err)) + " | " + err);
+        for (int act = 1; act < 16; ++act)
+        {
+            const bool on[4] = { (act & 1) != 0, (act & 2) != 0, (act & 4) != 0, (act & 8) != 0 };
+            float worst = 0, badSum = 0, last[4] = {};
+            for (int k = 0; k <= 2000; ++k)
+            {
+                float w[4]; dtm::IrBank::morphWeights (-100.0f + 0.1f * k, 100.0f - 0.02f * (2000 - k) * 0.05f, on, w);
+                badSum = std::max (badSum, std::abs (w[0] + w[1] + w[2] + w[3] - 1.0f));
+                for (int i = 0; i < 4; ++i) { if (k > 0) worst = std::max (worst, std::abs (w[i] - last[i])); if (! on[i] && w[i] != 0.0f) badSum = 9; last[i] = w[i]; }
+            }
+            if (badSum > 0.001f || worst > 0.05f) juce::Logger::writeToLog ("ECKEN FEHLER Boxen " + juce::String (act) + " Summe " + juce::String (badSum, 4) + " Sprung " + juce::String (worst, 3));
+        }
+        juce::Logger::writeToLog ("ECKEN geprueft");
+    }
+    // ---- Bild Vier-Ecken-Feld
+    if (auto* te = dynamic_cast<dtm::TitanEditor*> (ed.get()))
+    {
+        int sl = -1;
+        for (int i = 0; i < dtm::kNumSlots && sl < 0; ++i) if (tp->getSlotType (i) == dtm::BlockType::IrLoader) sl = i;
+        if (sl < 0) { sl = 5; for (auto& v : dtm::BlockRegistry::get().variants()) if (v.type == dtm::BlockType::IrLoader) { tp->setSlotVariant (sl, v); break; } }
+        juce::String err;
+        for (int b : { 0, 1, 3 }) tp->loadSlotIr (sl, b, juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile (b == 0 ? "lauf.wav" : b == 1 ? "lauf.aif" : "lauf.sdir"), err);
+        auto setr = [&] (int p, float v) { tp->getSlotParam (sl, p)->setValueNotifyingHost (dtm::BlockRegistry::get().info (dtm::BlockType::IrLoader).params[(size_t) p].toNorm (v)); };
+        setr (dtm::IrBank::pMode, 1.0f); setr (dtm::IrBank::pOpenClosed, 30.0f); setr (dtm::IrBank::pNearFar, -40.0f);
+        const auto old = ed->getBounds();
+        ed->setSize (1280, 920);
+        te->testShow (sl, "");
+        save (*ed, "irblock.png");
+        te->testShow (sl, "split");
+        {
+            std::function<dtm::SplitPanel* (juce::Component*)> fs = [&fs] (juce::Component* c) -> dtm::SplitPanel* { if (auto* q = dynamic_cast<dtm::SplitPanel*> (c)) return q; for (auto* k : c->getChildren()) if (auto* q = fs (k)) return q; return nullptr; };
+            if (auto* q = fs (ed.get())) save (*q, "irsplit.png");
+        }
+        te->testShow (sl, "");
+        te->testShow (sl, "irfeld");
+        save (*ed, "irfeld.png");
+        ed->setBounds (old);
+    }
+
     // ---- Testton: Pegel muss trotz Abhoer-Korrektur, Auto-Klang und Doppel-Spur genau 0.126 sein
     {
         auto set = [tp] (const char* id, float v) { auto* q = tp->globalParam (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };

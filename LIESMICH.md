@@ -357,3 +357,9 @@ Jedes Bild ist freiwillig. `"deckkraft"` (0 bis 1) legt fest, wie stark die Flä
   - Blackstar, allgemeine Profile und Laptop bleiben Schätzwerte.
 - **Behoben:** Der Testton beim Pegel-Einmessen läuft nicht mehr durch Doppel-Spur, Auto-Klang, Abhör-Korrektur und Dual-Betrieb (die Messung war dadurch falsch).
 - **Behoben:** Auto-Klang kann den Ausgang nicht mehr hart übersteuern.
+
+## Version 2.7 – Vier-Ecken-Feld, mehr IR-Formate, kein verspäteter Klang
+- **Vier-Ecken-Feld:** Im IR-Loader der Knopf „VIER-ECKEN-FELD“, im Split-Rack „4 ECKEN“ je Spur. Die vier Boxen liegen in den Ecken, ein Punkt mischt sie stufenlos. Je Box: Laden, vor/zurück, aktiv an/aus, Lautstärke, „Nur diese Box“. Leere und ausgeschaltete Boxen zählen nicht mit. „Vier-Ecken-Mischung“ lässt sich an- und ausschalten.
+- **Vorlauf entfernen** (Werkzeuge, an/aus, ab Werk an): Stille oder Rauschen vor dem Einsatz der Impulsantwort wird weggeschnitten. Vorher klang die Box dadurch verspätet. Umschalten wirkt sofort auf alle geladenen Boxen.
+- **IR-Formate:** WAV, AIF/AIFF/AIFC, FLAC, OGG. Dateien mit anderer Endung (.irs, .sdir, .wir, .ir) werden geladen, wenn innen normales Audio steckt.
+- **Nicht möglich:** geschlossene Hersteller-Formate (Kemper .kipr/.krig, Two Notes .tur, Fractal .syx, ToneX .txp/.txm, Helix .hlx/.hls, Boss .tsl). Dort bitte als WAV exportieren, soweit der Hersteller das anbietet.

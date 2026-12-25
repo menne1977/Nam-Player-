@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "../PluginProcessor.h"
 #include "LookAndFeel.h"
+#include "IrPadOverlay.h"
 
 namespace dtm
 {
@@ -67,6 +68,8 @@ public:
     void setSlot (int slot);
     void rebuild (bool force = false);
     void openPluginWindow();
+    void openIrPad();        // Vier-Ecken-Feld des IR-Loaders
+    std::function<void (IrPadOverlay::Target)> onOpenIrPad;
     void paint (juce::Graphics&) override;
     void resized() override;
     std::function<void()> onChanged;
@@ -86,7 +89,7 @@ private:
     juce::OwnedArray<ParamControl> controls;
     GraphPanel graph;
     juce::TextButton typeButton { "Typ" }, loadButton { juce::String::fromUTF8 ("Laden …") }, windowButton { "Plugin-Fenster" }, addButton { "+  Block einsetzen" };
-    juce::TextButton irPrev { "<" }, irNext { ">" };
+    juce::TextButton irPrev { "<" }, irNext { ">" }, padButton { "VIER-ECKEN-FELD" };
     juce::ToggleButton powerButton;
     std::unique_ptr<juce::ParameterAttachment> powerAttach;
     juce::Label status;

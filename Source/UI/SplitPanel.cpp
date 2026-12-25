@@ -142,6 +142,23 @@ void SplitPanel::buildLane (int l)
         auto* combo = &u.irMode;
         combo->onChange = [combo, att, spec] { const int i = combo->getSelectedItemIndex(); if (i >= 0) att->setValueAsCompleteGesture (spec->toNorm ((float) i)); };
         addAndMakeVisible (u.irMode);
+        addAndMakeVisible (u.irPad);
+        u.irPad.getProperties().set ("accent", (juce::int64) col.getARGB());
+        u.irPad.setTooltip (juce::String::fromUTF8 ("Vier-Ecken-Feld: die Boxen dieser Spur mit einem Punkt mischen"));
+        u.irPad.onClick = [this, l, col]
+        {
+            if (! onOpenIrPad) return;
+            auto* pr = &proc;
+            IrPadOverlay::Target t;
+            t.title = juce::String::fromUTF8 ("VIER-ECKEN-FELD  ·  NAM ") + juce::String (l + 1);
+            t.colour = col;
+            t.folder = proc.getPresets().getUserIRFolder();
+            t.bank = [pr, l]() -> IrBank* { return &pr->getSplit().getIr (l); };
+            t.param = [pr, l] (int p) { return pr->splitParam (splitLaneId (l, "ir_" + BlockRegistry::get().info (BlockType::IrLoader).params[(size_t) p].key)); };
+            t.load = [pr, l] (int box, const juce::File& f, juce::String& err) { return pr->loadSplitIr (l, box, f, err); };
+            t.clear = [pr, l] (int box) { pr->clearSplitIr (l, box); };
+            onOpenIrPad (std::move (t));
+        };
         att->sendInitialUpdate();
     }
 
@@ -255,7 +272,7 @@ void SplitPanel::stepNam (int lane, int dir)
 void SplitPanel::stepIr (int lane, int slot, int dir)
 {
     const auto cur = proc.getSplit().getIr (lane).getFile (slot);
-    const auto f = stepFile (cur, proc.getPresets().getUserIRFolder(), "*.wav;*.aif;*.aiff", dir);
+    const auto f = stepFile (cur, proc.getPresets().getUserIRFolder(), IrBank::filePatterns (true), dir);
     if (f == juce::File()) { lanes[(size_t) lane].irStatus.setText (juce::String::fromUTF8 ("Keine IR-Dateien im Ordner"), juce::dontSendNotification); return; }
     juce::String err;
     if (! proc.loadSplitIr (lane, slot, f, err)) { lanes[(size_t) lane].irStatus.setText ("Fehler: " + err, juce::dontSendNotification); return; }
@@ -268,7 +285,7 @@ void SplitPanel::stepIr (int lane, int slot, int dir)
 void SplitPanel::loadIr (int lane, int slot)
 {
     chooser = std::make_unique<juce::FileChooser> (juce::String::fromUTF8 ("Impulsantwort für Spur ") + splitLaneName (lane) + ", Box " + juce::String (slot + 1),
-                                                   proc.getPresets().getUserIRFolder(), "*.wav;*.aif;*.aiff");
+                                                   proc.getPresets().getUserIRFolder(), IrBank::filePatterns());
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this, lane, slot] (const juce::FileChooser& fc)
     {
         const auto f = fc.getResult();
@@ -365,6 +382,8 @@ void SplitPanel::resized()
             auto row = c.removeFromTop (26);
             u.iron->button.setBounds (row.removeFromLeft (112));
             row.removeFromLeft (6);
+            u.irPad.setBounds (row.removeFromRight (84).reduced (0, 1));
+            row.removeFromRight (6);
             u.irMode.setBounds (row.reduced (0, 1));
             auto kr = c.removeFromTop (kKnobH);
             for (auto* k : u.irKnobs) k->setBounds (kr.removeFromLeft (kKnobW));
